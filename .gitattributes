@@ -1,0 +1,12 @@
+# Default text handling
+* text=auto
+
+# CANoe / Windows project source files
+*.can text eol=crlf
+*.vsysvar text eol=crlf
+*.dbc text eol=crlf
+
+# Documentation
+*.md text eol=lf
+*.gitignore text eol=lf
+*.gitattributes text eol=lf
