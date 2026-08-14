@@ -1,26 +1,26 @@
 /*@!Encoding:65001*/
 /*========================================================================
-  BLE_NM_Test.can - BLE DUT AUTOSAR NM first-stage test program
+  BLE_NM_Test.can - BLE DUT AUTOSAR NM 第一阶段测试
 
-  Target: CANoe 12.0 ordinary CAPL Program Node
-  Peer Tx: VIU_Sim.can only, controlled through nm::peer* system variables
-  Bus observers:
-    - 0x421 read-only VIU peer NM observer
-    - 0x424 read-only real BLE DUT NM observer
+  运行环境：CANoe 12.0 普通 CAPL Program Node
+  0x421由VIU_Sim.can发送，本程序仅通过nm::peer* System Variable控制
+  只读Observer：
+    - 0x421：VIU peer NM
+    - 0x424：真实BLE DUT NM
 
-  Keys:
-    1..5 : start TC01..TC05
-    x    : abort current test (cleanup is always performed first)
-    m    : mark TC03 external Bluetooth stimulus time
+  按键：
+    1..5：启动TC01..TC05
+    x：Cleanup后中止当前测试
+    m：记录TC03外部Bluetooth刺激时刻
+    0：空闲时切换原工程模式 / Test Mode
 
-  IMPORTANT:
-    This program never sends 0x421 or 0x424 and owns no peer NM Tx timer.
-    Do not press VIU_Sim.can key 'b' during real DUT testing.
+  本程序不发送0x421或0x424，也不包含peer NM发送timer。
+  真实DUT测试期间不要按VIU_Sim.can的'b'键。
   ========================================================================*/
 
 variables
 {
-  /* ---- Test cases ---- */
+  /* ---- 测试用例 ---- */
   const int TC_NONE = 0;
   const int TC01_BASE_FIELDS = 1;
   const int TC02_PASSIVE_WAKE = 2;
@@ -28,14 +28,14 @@ variables
   const int TC04_PEER_HOLD = 4;
   const int TC05_RMR_REPEAT = 5;
 
-  /* ---- Verdicts ---- */
+  /* ---- 测试结果 ---- */
   const int VERDICT_NOT_RUN = 0;
   const int VERDICT_RUNNING = 1;
   const int VERDICT_PASS = 2;
   const int VERDICT_FAIL = 3;
   const int VERDICT_ABORT = 4;
 
-  /* ---- State machine ---- */
+  /* ---- 状态机 ---- */
   const int ST_IDLE = 0;
   const int ST_WAIT_RESET_ACK = 1;
   const int ST_WAIT_QUIET_BASE = 2;
@@ -53,7 +53,7 @@ variables
   const int ST_TC04_RELEASE = 14;
   const int ST_WAIT_CLEANUP_ACK = 15;
 
-  /* ---- Failure reasons ---- */
+  /* ---- 失败原因 ---- */
   const int FAIL_TEST_TIMEOUT = 1;
   const int FAIL_RESET_TIMEOUT = 2;
   const int FAIL_NO_SAMPLE = 3;
@@ -78,8 +78,8 @@ variables
   const int FAIL_REPEAT_TRANSITION = 22;
   const int FAIL_UNEXPECTED_424 = 23;
 
-  /* ---- Frozen project timing ---- */
-  const long TICKS_PER_MS = 100;          /* timeNow(): 10 us per tick */
+  /* ---- 冻结时间参数 ---- */
+  const long TICKS_PER_MS = 100;          /* timeNow()每tick为10 us */
   const long IMMEDIATE_MIN_TICKS = 1800;  /* 18 ms */
   const long IMMEDIATE_MAX_TICKS = 2200;  /* 22 ms */
   const long NORMAL_MIN_TICKS = 45000;    /* 450 ms */
@@ -98,14 +98,14 @@ variables
   const int RESET_POLL_LIMIT = 50;
   const int TC02_OBSERVE_MS = 2500;
 
-  /* ---- Per-test hard timeouts ---- */
+  /* ---- 用例硬超时 ---- */
   const int TC01_TIMEOUT_MS = 12000;
   const int TC02_TIMEOUT_MS = 30000;
   const int TC03_TIMEOUT_MS = 90000;
   const int TC04_TIMEOUT_MS = 20000;
   const int TC05_TIMEOUT_MS = 30000;
 
-  /* ---- Timers: test workflow only; none sends CAN frames ---- */
+  /* ---- 测试流程timer，不发送CAN报文 ---- */
   msTimer g_testTimeoutTimer;
   msTimer g_stepTimer;
   msTimer g_quietTimer;
@@ -114,15 +114,21 @@ variables
   msTimer g_immediateGapTimer;
   msTimer g_responseTimer;
 
-  /* ---- Runner state ---- */
+  /* ---- Runner状态 ---- */
   int g_activeTc;
   int g_tcState;
   int g_pendingVerdict;
   int g_resetPollCount;
   int g_cleanupPollCount;
   int g_quietRestartCount;
+  int g_quietActivityLogged;
 
-  /* ---- Unified 0x421 observer ---- */
+  /* ---- 失败日志缓存，不参与测试判定 ---- */
+  int g_failureReason;
+  long g_failureActual;
+  int g_failureFrameNo;
+
+  /* ---- 0x421统一只读Observer ---- */
   long g_rx421Count;
   long g_last421Timestamp;
   byte g_last421SourceNodeId;
@@ -130,7 +136,7 @@ variables
   byte g_last421Awb;
   long g_trigger421Timestamp;
 
-  /* ---- Unified 0x424 observer ---- */
+  /* ---- 0x424统一只读Observer ---- */
   long g_rx424Count;
   long g_first424Timestamp;
   long g_last424Timestamp;
@@ -142,7 +148,7 @@ variables
   byte g_last424Dlc;
   int g_previousRepeatSts;
 
-  /* ---- Immediate analyzer ---- */
+  /* ---- Immediate NM分析 ---- */
   int g_immediateArmed;
   int g_immediateStarted;
   int g_immediateCount;
@@ -150,15 +156,15 @@ variables
   long g_immediateLastTimestamp;
   long g_immediateIntervals[16];
 
-  /* ---- TC02 observation ---- */
+  /* ---- TC02观察统计 ---- */
   int g_tc02FollowupCount;
 
-  /* ---- TC03 manual marker ---- */
+  /* ---- TC03人工刺激标记 ---- */
   int g_manualMarkerValid;
   long g_manualMarkerTimestamp;
   long g_manualPromptTimestamp;
 
-  /* ---- TC04 hold/release observation ---- */
+  /* ---- TC04保持与释放统计 ---- */
   int g_tc04HoldRxCount;
   int g_tc04ReleaseRxCount;
   int g_tc04NormalGoodIntervals;
@@ -167,14 +173,14 @@ variables
   long g_tc04ReleaseStartTimestamp;
   long g_tc04LastRelease424Timestamp;
 
-  /* ---- TC05 normal precondition and RMR control ---- */
+  /* ---- TC05 Normal前置与RMR控制 ---- */
   int g_tc05NormalGoodIntervals;
   long g_tc05NormalLastTimestamp;
-  int g_tc05ControlPhase;  /* 0=idle, 1=wait cmd clear, 2=separation, 3=restored */
+  int g_tc05ControlPhase;  /* 0=空闲 1=等待命令清零 2=报文分离 3=已恢复 */
 }
 
 /*========================================================================
-  Common helpers
+  公共辅助函数
   ========================================================================*/
 void cancelAllTestTimers()
 {
@@ -245,48 +251,266 @@ void clearTestStats()
   g_tc05NormalLastTimestamp = 0;
   g_tc05ControlPhase = 0;
   g_quietRestartCount = 0;
+  g_quietActivityLogged = 0;
+
+  g_failureReason = 0;
+  g_failureActual = 0;
+  g_failureFrameNo = 0;
 }
 
 void writeTcStart(int tc)
 {
   write("==================================================");
   if (tc == TC01_BASE_FIELDS)
-    write("[BLE_NM_TEST][TC01 BLE NM Base Fields] START");
+  {
+    write("[TC01] 开始测试：BLE NM基础字段");
+    write("检查要求：");
+    write("  DLC = 8");
+    write("  SourceNodeID = 0x24");
+    write("  Reserved Bit3 = 0");
+  }
   else if (tc == TC02_PASSIVE_WAKE)
-    write("[BLE_NM_TEST][TC02 Passive Network Wakeup] START");
+  {
+    write("[TC02] 开始测试：被动网络唤醒");
+    write("检查要求：");
+    write("  实际观察到VIU NM 0x421");
+    write("  BLE响应0x424，RepeatSts = 1");
+    write("  SourceNodeID = 0x24，Reserved Bit3 = 0");
+  }
   else if (tc == TC03_LOCAL_WAKE)
-    write("[BLE_NM_TEST][TC03 Local Active Wakeup] START");
+  {
+    write("[TC03] 开始测试：BLE本地主动唤醒");
+    write("检查要求：");
+    write("  首帧AWB = 1，RepeatSts = 1");
+    write("  Immediate NM = 10帧，9个周期均为18~22ms");
+    write("  不允许出现第11帧Immediate NM");
+  }
   else if (tc == TC04_PEER_HOLD)
-    write("[BLE_NM_TEST][TC04 Peer NM Keeps Network Awake] START");
+  {
+    write("[TC04] 开始测试：Peer NM保持网络唤醒");
+    write("检查要求：");
+    write("  Peer发送期间BLE持续发送0x424");
+    write("  Peer停止后观察BLE网络释放行为");
+  }
   else if (tc == TC05_RMR_REPEAT)
-    write("[BLE_NM_TEST][TC05 RMR -> Repeat Message State] START");
+  {
+    write("[TC05] 开始测试：RMR触发Repeat Message");
+    write("检查要求：");
+    write("  实际观察到RMR = 1的0x421");
+    write("  BLE RepeatSts由0变为1");
+    write("  Immediate NM = 10帧，9个周期均为18~22ms");
+  }
   write("==================================================");
+}
+
+void writeFailureDetails()
+{
+  if (g_failureReason == FAIL_TEST_TIMEOUT)
+  {
+    write("不符合项：测试用例执行超时");
+    write("要求：在规定时间内完成测试");
+    write("实际：规定时间内未得到最终结果");
+  }
+  else if (g_failureReason == FAIL_RESET_TIMEOUT)
+  {
+    write("不符合项：VIU测试控制复位确认超时");
+    write("要求：peerResetCmd自动清零，Peer控制量恢复安全值");
+    write("实际：等待%d次仍未完成确认", g_failureActual);
+  }
+  else if (g_failureReason == FAIL_NO_SAMPLE)
+  {
+    write("不符合项：未取得BLE NM 0x424样本");
+    write("要求：BLE已处于网络活动状态并发送至少一帧0x424");
+    write("实际：超时前检测到0帧");
+  }
+  else if (g_failureReason == FAIL_DLC)
+  {
+    write("不符合项：BLE NM DLC不符合要求");
+    write("要求：DLC = 8");
+    write("实际：DLC = %d", g_failureActual);
+  }
+  else if (g_failureReason == FAIL_SOURCE_ID)
+  {
+    write("不符合项：BLE NM SourceNodeID不符合要求");
+    write("要求：SourceNodeID = 0x24");
+    write("实际：SourceNodeID = 0x%02X", g_failureActual);
+  }
+  else if (g_failureReason == FAIL_RESERVED)
+  {
+    write("不符合项：BLE NM Reserved Bit3不符合要求");
+    write("要求：Reserved Bit3 = 0");
+    write("实际：Reserved Bit3 = %d", g_failureActual);
+  }
+  else if (g_failureReason == FAIL_NO_PEER_421)
+  {
+    write("不符合项：未在CAN总线上观察到请求的VIU NM 0x421");
+    write("要求：peerSendOnceCmd触发一帧实际0x421");
+    write("实际：规定时间内未观察到匹配报文");
+  }
+  else if (g_failureReason == FAIL_PEER_SOURCE)
+  {
+    write("不符合项：VIU NM SourceNodeID不符合要求");
+    write("要求：SourceNodeID = 0x21");
+    write("实际：SourceNodeID = 0x%02X", g_failureActual);
+  }
+  else if (g_failureReason == FAIL_PEER_CONTENT)
+  {
+    write("不符合项：TC02唤醒报文的RMR或AWB不符合要求");
+    write("要求：RMR = 0，AWB = 0");
+    write("实际：RMR = %d，AWB = %d", g_last421Rmr, g_last421Awb);
+  }
+  else if (g_failureReason == FAIL_NO_BLE_RESPONSE)
+  {
+    write("不符合项：有效Trigger后BLE未发送0x424响应");
+    write("要求：至少观察到一帧BLE NM 0x424");
+    write("实际：规定时间内未观察到响应");
+  }
+  else if (g_failureReason == FAIL_REPEAT_STATUS)
+  {
+    write("不符合项：BLE RepeatSts不符合要求");
+    write("要求：RepeatSts = 1");
+    write("实际：RepeatSts = %d", g_failureActual);
+  }
+  else if (g_failureReason == FAIL_AWB)
+  {
+    write("不符合项：BLE主动唤醒首帧AWB不符合要求");
+    write("要求：AWB = 1");
+    write("实际：AWB = %d", g_failureActual);
+  }
+  else if (g_failureReason == FAIL_NO_FOLLOWUP)
+  {
+    write("不符合项：BLE首帧响应后没有后续NM报文");
+    write("要求：至少存在一帧后续0x424");
+    write("实际：后续报文数量 = %d", g_failureActual);
+  }
+  else if (g_failureReason == FAIL_MANUAL_TIMEOUT)
+  {
+    write("不符合项：等待人工Bluetooth唤醒超时");
+    write("要求：%dms内观察到有效主动唤醒0x424", MANUAL_WAKE_TIMEOUT_MS);
+    write("实际：规定时间内未观察到有效报文");
+  }
+  else if (g_failureReason == FAIL_IMMEDIATE_INTERVAL)
+  {
+    write("不符合项：Immediate NM发送周期超出要求");
+    write("要求：Frame #%d -> #%d = 18~22ms",
+          g_failureFrameNo - 1, g_failureFrameNo);
+    write("实际：Frame #%d -> #%d = %d.%02dms",
+          g_failureFrameNo - 1, g_failureFrameNo,
+          g_failureActual / TICKS_PER_MS, g_failureActual % TICKS_PER_MS);
+  }
+  else if (g_failureReason == FAIL_IMMEDIATE_MISSING)
+  {
+    write("不符合项：Immediate NM帧数不足");
+    write("要求：精确发送10帧");
+    write("实际：仅检测到%d帧", g_failureActual);
+  }
+  else if (g_failureReason == FAIL_IMMEDIATE_EXTRA)
+  {
+    write("不符合项：Immediate NM发送帧数超过要求");
+    write("要求：精确10帧，不允许出现第11帧");
+    write("实际：检测到第%d帧", g_failureActual);
+  }
+  else if (g_failureReason == FAIL_IMMEDIATE_REPEAT)
+  {
+    write("不符合项：Immediate NM期间RepeatSts提前清零");
+    write("要求：Frame #%d的RepeatSts = 1", g_failureFrameNo);
+    write("实际：RepeatSts = %d", g_failureActual);
+  }
+  else if (g_failureReason == FAIL_TC04_HOLD)
+  {
+    write("不符合项：Peer保持期间BLE NM未持续发送");
+    write("要求：%dms观察窗口内持续存在0x424", TC04_HOLD_MS);
+    write("实际：仅检测到%d帧", g_failureActual);
+  }
+  else if (g_failureReason == FAIL_TC04_RELEASE)
+  {
+    write("不符合项：释放观察结束时BLE NM仍未静默");
+    write("要求：观察窗口末尾至少%dms无0x424", TC04_FINAL_QUIET_MS);
+    write("实际：末尾静默时间%d.%02dms",
+          g_failureActual / TICKS_PER_MS, g_failureActual % TICKS_PER_MS);
+  }
+  else if (g_failureReason == FAIL_NO_RMR_421)
+  {
+    write("不符合项：未观察到RMR = 1的实际0x421");
+    write("要求：SourceNodeID = 0x21，RMR = 1");
+    write("实际：规定时间内未观察到匹配报文");
+  }
+  else if (g_failureReason == FAIL_REPEAT_TRANSITION)
+  {
+    write("不符合项：RMR触发后BLE未重新进入Repeat Message行为");
+    write("要求：观察到新的RepeatSts 0 -> 1");
+    write("实际：规定时间内未观察到转换");
+  }
+  else if (g_failureReason == FAIL_UNEXPECTED_424)
+  {
+    write("不符合项：实际0x421 Trigger出现前收到BLE 0x424");
+    write("要求：先观察到实际0x421，再接收BLE响应");
+    write("实际：等待0x421期间收到0x424");
+  }
+  else
+  {
+    write("不符合项：未分类测试异常");
+    write("要求：产生明确的测试结果");
+    write("实际：出现未分类异常");
+  }
 }
 
 void writeFinalVerdict()
 {
   write("--------------------------------------------------");
+  write("[TC%02d] 测试结束", g_activeTc);
   if (g_pendingVerdict == VERDICT_PASS)
   {
-    write("[BLE_NM_TEST][TC%02d] PASS", g_activeTc);
-    write("Expected: All mandatory checks pass and peer controls are cleaned");
-    write("Actual: Mandatory checks passed; peerResetCmd acknowledged");
+    write("测试结果：PASS");
+    write("符合要求：");
+    if (g_activeTc == TC01_BASE_FIELDS)
+    {
+      write("  DLC = 8：PASS");
+      write("  SourceNodeID = 0x24：PASS");
+      write("  Reserved Bit3 = 0：PASS");
+    }
+    else if (g_activeTc == TC02_PASSIVE_WAKE)
+    {
+      write("  实际VIU NM 0x421：PASS");
+      write("  BLE 0x424响应：PASS");
+      write("  SourceNodeID/RepeatSts/Reserved：PASS");
+      write("  后续BLE NM：PASS");
+    }
+    else if (g_activeTc == TC03_LOCAL_WAKE)
+    {
+      write("  主动唤醒首帧：PASS");
+      write("  AWB = 1：PASS");
+      write("  RepeatSts = 1：PASS");
+      write("  Immediate NM帧数10帧：PASS");
+      write("  Immediate周期9/9：PASS");
+      write("  第11帧检查：PASS");
+    }
+    else if (g_activeTc == TC04_PEER_HOLD)
+    {
+      write("  Peer保持期间BLE NM持续发送：PASS");
+      write("  Peer停止后的外部释放行为：PASS");
+    }
+    else if (g_activeTc == TC05_RMR_REPEAT)
+    {
+      write("  RMR = 1的实际0x421：PASS");
+      write("  RepeatSts 0 -> 1：PASS");
+      write("  Immediate NM帧数10帧：PASS");
+      write("  Immediate周期9/9：PASS");
+      write("  第11帧检查：PASS");
+    }
   }
   else if (g_pendingVerdict == VERDICT_ABORT)
   {
-    write("[BLE_NM_TEST][TC%02d] ABORT", g_activeTc);
-    write("Reason: Operator requested abort with key 'x'");
-    write("Expected: Test reaches a normal terminal verdict");
-    write("Actual: Test aborted after peer cleanup");
+    write("测试结果：ABORT");
+    write("原因：用户按下x中止测试");
   }
   else
   {
-    write("[BLE_NM_TEST][TC%02d] FAIL", g_activeTc);
-    write("Reason: See ERROR DETECTED details above");
-    write("Expected: Failed check meets its stated expected value");
-    write("Actual: Peer cleanup completed; test remains failed");
+    write("测试结果：FAIL");
+    write("[TC%02d][FAIL]", g_activeTc);
+    writeFailureDetails();
   }
-  write("==================================================");
+  write("--------------------------------------------------");
 
   g_activeTc = TC_NONE;
   g_tcState = ST_IDLE;
@@ -309,7 +533,7 @@ void startCleanup(int verdict)
   g_immediateStarted = 0;
   g_tc05ControlPhase = 0;
 
-  write("[BLE_NM_TEST][TC%02d][CLEANUP] START", g_activeTc);
+  write("[TC%02d][清理] 正在恢复VIU测试控制量", g_activeTc);
   @sysvar::nm::peerNmEnable = 0;
   @sysvar::nm::peerRmr = 0;
   @sysvar::nm::peerAwb = 0;
@@ -329,154 +553,9 @@ void failTest(int reason, long actual, long expectedMin, long expectedMax, int f
     return;
   }
 
-  write("[BLE_NM_TEST][TC%02d][ERROR DETECTED]", g_activeTc);
-
-  if (reason == FAIL_TEST_TIMEOUT)
-  {
-    write("Reason: Test case hard timeout in state=%d", g_tcState);
-    write("Expected: Test reaches PASS or a specific FAIL before hard timeout");
-    write("Actual: Hard timeout expired");
-  }
-  else if (reason == FAIL_RESET_TIMEOUT)
-  {
-    write("Reason: peerResetCmd did not acknowledge in time");
-    write("Expected: peerResetCmd=0 and peer controls at safe defaults");
-    write("Actual: reset poll count=%d", actual);
-  }
-  else if (reason == FAIL_NO_SAMPLE)
-  {
-    write("Reason: No BLE NM 0x424 sample received");
-    write("Expected: At least one 0x424 sample while BLE is already network-active");
-    write("Actual: 0 samples before TC01 timeout");
-  }
-  else if (reason == FAIL_DLC)
-  {
-    write("Reason: BLE NM DLC is invalid");
-    write("Expected: DLC=8");
-    write("Actual: DLC=%d", actual);
-  }
-  else if (reason == FAIL_SOURCE_ID)
-  {
-    write("Reason: BLE SourceNodeID is invalid");
-    write("Expected: SourceNodeID=0x24");
-    write("Actual: SourceNodeID=0x%02X", actual);
-  }
-  else if (reason == FAIL_RESERVED)
-  {
-    write("Reason: BLE Byte1 Bit3 Reserved is not zero");
-    write("Expected: Reserved=0");
-    write("Actual: Reserved=%d", actual);
-  }
-  else if (reason == FAIL_NO_PEER_421)
-  {
-    write("Reason: Requested peer NM was not observed on CAN");
-    write("Expected: One actual 0x421 after peerSendOnceCmd=1");
-    write("Actual: No matching 0x421 before timeout");
-  }
-  else if (reason == FAIL_PEER_SOURCE)
-  {
-    write("Reason: Observed 0x421 has unexpected SourceNodeID");
-    write("Expected: SourceNodeID=0x21");
-    write("Actual: SourceNodeID=0x%02X", actual);
-  }
-  else if (reason == FAIL_PEER_CONTENT)
-  {
-    write("Reason: TC02 peer stimulus contains unexpected RMR/AWB");
-    write("Expected: RMR=0 and AWB=0");
-    write("Actual: RMR=%d AWB=%d", g_last421Rmr, g_last421Awb);
-  }
-  else if (reason == FAIL_NO_BLE_RESPONSE)
-  {
-    write("Reason: BLE did not send 0x424 after the valid trigger");
-    write("Expected: At least one BLE 0x424 response");
-    write("Actual: No response before timeout");
-  }
-  else if (reason == FAIL_REPEAT_STATUS)
-  {
-    write("Reason: BLE RepeatSts did not show Repeat Message State");
-    write("Expected: RepeatSts=1");
-    write("Actual: RepeatSts=%d", actual);
-  }
-  else if (reason == FAIL_AWB)
-  {
-    write("Reason: TC03 first BLE NM does not indicate active wakeup");
-    write("Expected: AWB=1");
-    write("Actual: AWB=%d", actual);
-  }
-  else if (reason == FAIL_NO_FOLLOWUP)
-  {
-    write("Reason: BLE sent no subsequent NM after first response");
-    write("Expected: At least one follow-up 0x424");
-    write("Actual: follow-up count=%d", actual);
-  }
-  else if (reason == FAIL_MANUAL_TIMEOUT)
-  {
-    write("Reason: Manual Bluetooth wake stimulus timed out");
-    write("Expected: Valid active-wakeup 0x424 within %d ms", MANUAL_WAKE_TIMEOUT_MS);
-    write("Actual: No valid 0x424 before timeout");
-  }
-  else if (reason == FAIL_IMMEDIATE_INTERVAL)
-  {
-    write("Reason: Immediate NM Frame #%d interval is out of range", frameNo);
-    write("Expected: 18.00~22.00 ms");
-    write("Actual: %d.%02d ms", actual / TICKS_PER_MS, actual % TICKS_PER_MS);
-  }
-  else if (reason == FAIL_IMMEDIATE_MISSING)
-  {
-    write("Reason: Immediate NM sequence ended before Frame #10");
-    write("Expected: 10 frames and 9 intervals");
-    write("Actual: frames=%d intervals=%d", actual, g_immediateIntervalCount);
-  }
-  else if (reason == FAIL_IMMEDIATE_EXTRA)
-  {
-    write("Reason: Additional Immediate NM frame detected after Frame #10");
-    write("Expected: Exactly 10 Immediate frames");
-    write("Actual: Immediate frame #%d detected", actual);
-  }
-  else if (reason == FAIL_IMMEDIATE_REPEAT)
-  {
-    write("Reason: RepeatSts dropped during hard Immediate sequence");
-    write("Expected: RepeatSts=1 for Immediate Frame #%d", frameNo);
-    write("Actual: RepeatSts=%d", actual);
-  }
-  else if (reason == FAIL_TC04_HOLD)
-  {
-    write("Reason: BLE NM did not remain externally observable during peer hold");
-    write("Expected: Follow-up 0x424 frames during %d ms hold", TC04_HOLD_MS);
-    write("Actual: hold receive count=%d", actual);
-  }
-  else if (reason == FAIL_TC04_RELEASE)
-  {
-    write("Reason: BLE NM was not quiet at the end of release observation");
-    write("Expected: At least %d ms without 0x424 at end of %d ms window",
-          TC04_FINAL_QUIET_MS, TC04_RELEASE_MS);
-    write("Actual: final quiet=%d.%02d ms", actual / TICKS_PER_MS, actual % TICKS_PER_MS);
-  }
-  else if (reason == FAIL_NO_RMR_421)
-  {
-    write("Reason: RMR trigger frame was not observed on CAN");
-    write("Expected: Actual 0x421 with SourceNodeID=0x21 and RMR=1");
-    write("Actual: No matching RMR=1 frame before timeout");
-  }
-  else if (reason == FAIL_REPEAT_TRANSITION)
-  {
-    write("Reason: BLE did not show a new RepeatSts 0->1 transition after RMR");
-    write("Expected: First post-trigger transition RepeatSts 0->1");
-    write("Actual: No valid transition before timeout");
-  }
-  else if (reason == FAIL_UNEXPECTED_424)
-  {
-    write("Reason: BLE 0x424 appeared before the expected peer trigger was observed");
-    write("Expected: Actual 0x421 trigger first, then BLE 0x424 response");
-    write("Actual: 0x424 received while state=%d", g_tcState);
-  }
-  else
-  {
-    write("Reason: Unclassified test failure code=%d", reason);
-    write("Expected: A classified test result");
-    write("Actual: reason=%d actual=%d expectedMin=%d expectedMax=%d",
-          reason, actual, expectedMin, expectedMax);
-  }
+  g_failureReason = reason;
+  g_failureActual = actual;
+  g_failureFrameNo = frameNo;
 
   startCleanup(VERDICT_FAIL);
 }
@@ -518,9 +597,10 @@ void startTestTimeout(int tc)
 void beginQuietBase()
 {
   g_tcState = ST_WAIT_QUIET_BASE;
-  write("[BLE_NM_TEST][TC%02d][STEP] Quiet base wait started", g_activeTc);
-  write("Expected: peer disabled and no BLE 0x424 for at least %d ms", QUIET_BASE_MS);
-  write("Actual: Waiting; avoid phone connection and other local wake conditions");
+  g_quietActivityLogged = 0;
+  write("[TC%02d][步骤] 等待BLE NM进入静默", g_activeTc);
+  write("要求：连续%dms未观察到0x424", QUIET_BASE_MS);
+  write("状态：等待中，请断开手机连接并排除其它本地唤醒条件");
   setTimer(g_quietTimer, QUIET_BASE_MS);
 }
 
@@ -529,9 +609,9 @@ void beginTcBody()
   if (g_activeTc == TC01_BASE_FIELDS)
   {
     g_tcState = ST_WAIT_FIRST_424;
-    write("[BLE_NM_TEST][TC01][STEP] Wait for one BLE NM sample");
-    write("Expected: BLE is already network-active and sends 0x424");
-    write("Actual: TC01 does not wake BLE");
+    write("[TC01][步骤] 等待一帧BLE NM 0x424样本");
+    write("前置要求：BLE已经处于网络活动状态");
+    write("状态：等待中，TC01不会主动唤醒BLE");
     setTimer(g_responseTimer, 10000);
   }
   else if (g_activeTc == TC02_PASSIVE_WAKE || g_activeTc == TC03_LOCAL_WAKE)
@@ -543,9 +623,9 @@ void beginTcBody()
     g_tcState = ST_WAIT_FIRST_424;
     @sysvar::nm::peerNmCycleMs = PEER_NORMAL_CYCLE_MS;
     @sysvar::nm::peerNmEnable = 1;
-    write("[BLE_NM_TEST][TC04][STEP] Peer periodic NM enabled");
-    write("Expected: 0x421 starts immediately, then every %d ms", PEER_NORMAL_CYCLE_MS);
-    write("Actual: Waiting for BLE 0x424 response");
+    write("[TC04][步骤] 已启动VIU周期发送0x421");
+    write("要求：首帧立即发送，后续周期%dms", PEER_NORMAL_CYCLE_MS);
+    write("状态：等待BLE 0x424响应");
     setTimer(g_responseTimer, 2500);
   }
   else if (g_activeTc == TC05_RMR_REPEAT)
@@ -553,9 +633,9 @@ void beginTcBody()
     g_tcState = ST_WAIT_NORMAL;
     @sysvar::nm::peerNmCycleMs = PEER_NORMAL_CYCLE_MS;
     @sysvar::nm::peerNmEnable = 1;
-    write("[BLE_NM_TEST][TC05][STEP] Establish BLE normal network activity");
-    write("Expected: RepeatSts=0 and stable 450~550 ms BLE NM intervals");
-    write("Actual: Waiting for normal activity precondition");
+    write("[TC05][步骤] 建立BLE正常网络活动状态");
+    write("要求：RepeatSts = 0，BLE NM周期为450~550ms");
+    write("状态：等待前置条件满足");
     setTimer(g_responseTimer, 3000);
   }
 }
@@ -564,8 +644,7 @@ void startTc(int tc)
 {
   if (g_activeTc != TC_NONE)
   {
-    write("[BLE_NM_TEST] Start rejected: TC%02d is already running in state=%d",
-          g_activeTc, g_tcState);
+    write("[BLE_NM_TEST] TC%02d正在运行，请先按'x'中止当前测试。", g_activeTc);
     return;
   }
 
@@ -585,9 +664,9 @@ void startTc(int tc)
   @sysvar::nm::peerSendOnceCmd = 0;
   @sysvar::nm::peerResetCmd = 1;
 
-  write("[BLE_NM_TEST][TC%02d][INIT] peer reset requested", tc);
-  write("Expected: Test Mode=1, peer disabled, RMR=0, AWB=0, cycle=500 ms");
-  write("Actual: Waiting for asynchronous peerResetCmd acknowledgement");
+  write("[TC%02d][初始化] 已切换到Test Mode并请求复位VIU测试控制量", tc);
+  write("要求：Peer停止，RMR = 0，AWB = 0，周期 = 500ms");
+  write("状态：等待peerResetCmd自动清零");
 
   startTestTimeout(tc);
   setTimer(g_stepTimer, RESET_POLL_MS);
@@ -602,10 +681,10 @@ void startHardImmediate(long timestamp)
   g_immediateLastTimestamp = timestamp;
   g_tcState = ST_COLLECT_IMMEDIATE;
 
-  write("[BLE_NM_TEST][TC%02d][IMMEDIATE] Frame #1 accepted at %d.%02d ms",
-        g_activeTc, timestamp / TICKS_PER_MS, timestamp % TICKS_PER_MS);
-  write("Expected: Total 10 frames and 9 intervals in 18.00~22.00 ms");
-  write("Actual: frames=1 intervals=0");
+  write("[TC%02d][Immediate] Frame #1 已确认", g_activeTc);
+  write("时间：%d.%02dms",
+        timestamp / TICKS_PER_MS, timestamp % TICKS_PER_MS);
+  write("要求：共10帧，9个周期均为18~22ms");
   setTimer(g_immediateGapTimer, IMMEDIATE_GAP_GUARD_MS);
 }
 
@@ -627,9 +706,10 @@ void processHardImmediate(long timestamp, byte repeatSts)
     else
     {
       cancelTimer(g_immediateGapTimer);
-      write("[BLE_NM_TEST][TC%02d][CHECK][PASS] No 11th Immediate frame", g_activeTc);
-      write("Expected: Next frame interval >22.00 ms");
-      write("Actual: %d.%02d ms", interval / TICKS_PER_MS, interval % TICKS_PER_MS);
+      write("[TC%02d][Immediate] 第11帧检查通过", g_activeTc);
+      write("要求：不得在22ms范围内出现第11个Immediate NM");
+      write("实际：下一帧间隔%d.%02dms，不属于额外Immediate NM",
+            interval / TICKS_PER_MS, interval % TICKS_PER_MS);
       startCleanup(VERDICT_PASS);
     }
     return;
@@ -642,9 +722,9 @@ void processHardImmediate(long timestamp, byte repeatSts)
     return;
   }
 
-  write("[BLE_NM_TEST][TC%02d][INTERVAL] Frame #%d -> #%d = %d.%02d ms",
-        g_activeTc, g_immediateCount, nextFrame,
-        interval / TICKS_PER_MS, interval % TICKS_PER_MS);
+  write("[TC%02d][Immediate] Frame #%d -> #%d", g_activeTc, g_immediateCount, nextFrame);
+  write("要求：18~22ms");
+  write("实际：%d.%02dms", interval / TICKS_PER_MS, interval % TICKS_PER_MS);
 
   if (interval < IMMEDIATE_MIN_TICKS || interval > IMMEDIATE_MAX_TICKS)
   {
@@ -652,6 +732,8 @@ void processHardImmediate(long timestamp, byte repeatSts)
              IMMEDIATE_MIN_TICKS, IMMEDIATE_MAX_TICKS, nextFrame);
     return;
   }
+
+  write("结果：PASS");
 
   if (g_immediateIntervalCount < 16)
   {
@@ -665,9 +747,10 @@ void processHardImmediate(long timestamp, byte repeatSts)
   if (g_immediateCount == IMMEDIATE_FRAME_COUNT)
   {
     g_tcState = ST_IMMEDIATE_GUARD;
-    write("[BLE_NM_TEST][TC%02d][CHECK][PASS] Immediate frame count reached 10", g_activeTc);
-    write("Expected: frames=10 intervals=9");
-    write("Actual: frames=%d intervals=%d", g_immediateCount, g_immediateIntervalCount);
+    write("[TC%02d][Immediate] 已检测到10帧", g_activeTc);
+    write("要求：10帧 / 9个有效周期");
+    write("实际：%d帧 / %d个有效周期", g_immediateCount, g_immediateIntervalCount);
+    write("结果：PASS");
     setTimer(g_immediateGapTimer, IMMEDIATE_GAP_GUARD_MS);
   }
   else
@@ -684,14 +767,14 @@ void triggerTc05Rmr()
   @sysvar::nm::peerRmr = 1;
   @sysvar::nm::peerSendOnceCmd = 1;
 
-  write("[BLE_NM_TEST][TC05][STEP] Single RMR peer frame requested");
-  write("Expected: Actual 0x421 Source=0x21 RMR=1 before arming Immediate detection");
-  write("Actual: Waiting for read-only 0x421 observer");
+  write("[TC05][步骤] 请求VIU发送一帧RMR = 1的0x421");
+  write("要求：在CAN总线上实际观察到Source = 0x21、RMR = 1");
+  write("状态：等待0x421只读Observer确认");
   setTimer(g_responseTimer, 1200);
 }
 
 /*========================================================================
-  Program lifecycle and keyboard runner
+  程序启动与按键入口
   ========================================================================*/
 on start
 {
@@ -700,13 +783,47 @@ on start
   g_tcState = ST_IDLE;
   g_pendingVerdict = VERDICT_NOT_RUN;
   clearTestStats();
+  @sysvar::nm::nmTestMode = 0;
 
   write("==================================================");
-  write("[BLE_NM_TEST] BLE NM test program ready");
-  write("Keys: 1=TC01 2=TC02 3=TC03 4=TC04 5=TC05 x=Abort m=TC03 marker");
-  write("IMPORTANT: This program is read-only for 0x421/0x424 and never transmits CAN frames");
-  write("IMPORTANT: Do not press VIU_Sim key 'b' during real BLE DUT testing");
+  write(" BLE NM CANoe测试工具");
   write("==================================================");
+  write("测试用例：");
+  write("  [1] TC01 - BLE NM基础字段");
+  write("  [2] TC02 - 被动网络唤醒");
+  write("  [3] TC03 - BLE本地主动唤醒");
+  write("  [4] TC04 - Peer NM保持网络唤醒");
+  write("  [5] TC05 - RMR触发Repeat Message");
+  write("");
+  write("按键：");
+  write("  1~5：启动对应测试");
+  write("  0：切换 原工程模式 / Test Mode");
+  write("  x：中止当前测试");
+  write("  m：TC03 Bluetooth刺激时间标记");
+  write("");
+  write("当前模式：原工程模式");
+  write("[BLE_NM_TEST] 已就绪。");
+  write("==================================================");
+}
+
+on key '0'
+{
+  if (g_activeTc != TC_NONE)
+  {
+    write("[BLE_NM_TEST][模式切换] 当前测试正在运行，请先按 x 中止测试");
+    return;
+  }
+
+  if (@sysvar::nm::nmTestMode == 0)
+  {
+    @sysvar::nm::nmTestMode = 1;
+    write("[BLE_NM_TEST][模式切换] 原工程模式 -> Test Mode");
+  }
+  else
+  {
+    @sysvar::nm::nmTestMode = 0;
+    write("[BLE_NM_TEST][模式切换] Test Mode -> 原工程模式");
+  }
 }
 
 on key '1'
@@ -738,19 +855,16 @@ on key 'x'
 {
   if (g_activeTc == TC_NONE)
   {
-    write("[BLE_NM_TEST] Abort ignored: no active test");
+    write("[BLE_NM_TEST] 当前没有正在运行的测试。");
     return;
   }
   if (g_tcState == ST_WAIT_CLEANUP_ACK)
   {
-    write("[BLE_NM_TEST] Abort ignored: cleanup already running");
+    write("[BLE_NM_TEST] 正在清理测试环境，无需重复中止。");
     return;
   }
 
-  write("[BLE_NM_TEST][TC%02d][ABORT REQUESTED]", g_activeTc);
-  write("Reason: Operator pressed key 'x'");
-  write("Expected: Current test stops only after cleanup");
-  write("Actual: Cleanup requested");
+  write("[TC%02d][中止] 用户按下x，开始清理测试环境", g_activeTc);
   startCleanup(VERDICT_ABORT);
 }
 
@@ -762,23 +876,23 @@ on key 'm'
     {
       g_manualMarkerValid = 1;
       g_manualMarkerTimestamp = timeNow();
-      write("[BLE_NM_TEST][TC03][MARKER] External Bluetooth stimulus marker at %d.%02d ms",
+      write("[TC03][刺激标记] 已记录Bluetooth外部刺激时刻：%d.%02dms",
             g_manualMarkerTimestamp / TICKS_PER_MS,
             g_manualMarkerTimestamp % TICKS_PER_MS);
     }
     else
     {
-      write("[BLE_NM_TEST][TC03][MARKER] Ignored: marker already recorded");
+      write("[TC03][刺激标记] 已记录过，本次按键忽略。");
     }
   }
   else
   {
-    write("[BLE_NM_TEST] Marker 'm' ignored: TC03 is not waiting for manual wake");
+    write("[BLE_NM_TEST] 当前不在TC03人工唤醒等待阶段，m按键已忽略。");
   }
 }
 
 /*========================================================================
-  Read-only bus observer: VIU peer 0x421
+  0x421只读Observer：VIU peer NM
   ========================================================================*/
 on message 0x421
 {
@@ -803,11 +917,6 @@ on message 0x421
     return;
   }
 
-  write("[BLE_NM_TEST][TC%02d][RX421#%d] t=%d.%02d ms Src=0x%02X RMR=%d AWB=%d",
-        g_activeTc, g_rx421Count,
-        timestamp / TICKS_PER_MS, timestamp % TICKS_PER_MS,
-        source, rmr, awb);
-
   if (g_activeTc == TC02_PASSIVE_WAKE && g_tcState == ST_WAIT_PEER_421)
   {
     if (source != 0x21)
@@ -826,11 +935,10 @@ on message 0x421
     g_immediateArmed = 1;
     g_immediateStarted = 0;
     g_tcState = ST_WAIT_FIRST_424;
-    write("[BLE_NM_TEST][TC02][TRIGGER] Actual peer 0x421 observed");
-    write("Expected: Source=0x21 RMR=0 AWB=0");
-    write("Actual: Source=0x%02X RMR=%d AWB=%d timestamp=%d.%02d ms",
-          source, rmr, awb,
-          timestamp / TICKS_PER_MS, timestamp % TICKS_PER_MS);
+    write("[TC02][触发] 已观察到实际VIU NM 0x421");
+    write("要求：Source = 0x21，RMR = 0，AWB = 0");
+    write("实际：Source = 0x%02X，RMR = %d，AWB = %d", source, rmr, awb);
+    write("时间：%d.%02dms", timestamp / TICKS_PER_MS, timestamp % TICKS_PER_MS);
     setTimer(g_responseTimer, 1800);
   }
   else if (g_activeTc == TC05_RMR_REPEAT && g_tcState == ST_WAIT_RMR_421 && rmr == 1)
@@ -848,10 +956,11 @@ on message 0x421
     g_tcState = ST_IMMEDIATE_ARMED;
     g_tc05ControlPhase = 1;
 
-    write("[BLE_NM_TEST][TC05][TRIGGER] Actual RMR=1 peer 0x421 observed");
-    write("Expected: Arm only after actual Source=0x21 RMR=1 frame");
-    write("Actual: timestamp=%d.%02d ms Source=0x%02X RMR=%d",
-          timestamp / TICKS_PER_MS, timestamp % TICKS_PER_MS, source, rmr);
+    write("[TC05][触发] 已观察到RMR = 1的实际0x421");
+    write("要求：Source = 0x21，RMR = 1");
+    write("实际：Source = 0x%02X，RMR = %d", source, rmr);
+    write("时间：%d.%02dms", timestamp / TICKS_PER_MS, timestamp % TICKS_PER_MS);
+    write("[TC05][等待] 等待BLE RepeatSts由0变为1");
 
     setTimer(g_stepTimer, 5);
     setTimer(g_responseTimer, 1800);
@@ -859,7 +968,7 @@ on message 0x421
 }
 
 /*========================================================================
-  Read-only bus observer: real BLE DUT 0x424
+  0x424只读Observer：真实BLE DUT NM
   ========================================================================*/
 on message 0x424
 {
@@ -910,8 +1019,11 @@ on message 0x424
   if (g_tcState == ST_WAIT_QUIET_BASE)
   {
     g_quietRestartCount = g_quietRestartCount + 1;
-    write("[BLE_NM_TEST][TC%02d][QUIET] 0x424 observed; restart %d ms base wait",
-          g_activeTc, QUIET_BASE_MS);
+    if (g_quietActivityLogged == 0)
+    {
+      write("[TC%02d][静默等待] 当前仍检测到BLE 0x424，继续等待静默", g_activeTc);
+      g_quietActivityLogged = 1;
+    }
     setTimer(g_quietTimer, QUIET_BASE_MS);
     g_previousRepeatSts = repeatSts;
     return;
@@ -920,10 +1032,9 @@ on message 0x424
   if (g_tcState == ST_QUIET_GUARD)
   {
     g_quietRestartCount = g_quietRestartCount + 1;
-    write("[BLE_NM_TEST][TC%02d][QUIET] Guard failed by 0x424; restart base wait",
-          g_activeTc);
-    write("Expected: No 0x424 during %d ms additional guard", QUIET_GUARD_MS);
-    write("Actual: 0x424 received at %d.%02d ms",
+    write("[TC%02d][静默等待] 保护时间内再次检测到0x424，重新等待静默", g_activeTc);
+    write("要求：%dms保护时间内无0x424", QUIET_GUARD_MS);
+    write("实际：在%d.%02dms检测到0x424",
           timestamp / TICKS_PER_MS, timestamp % TICKS_PER_MS);
     beginQuietBase();
     g_previousRepeatSts = repeatSts;
@@ -937,36 +1048,27 @@ on message 0x424
     return;
   }
 
-  write("[BLE_NM_TEST][TC%02d][RX424#%d] t=%d.%02d ms DLC=%d Src=0x%02X RMR=%d AWB=%d Reserved=%d RepeatSts=%d",
-        g_activeTc, g_rx424Count,
-        timestamp / TICKS_PER_MS, timestamp % TICKS_PER_MS,
-        dlc, source, rmr, awb, reserved, repeatSts);
-  if (interval > 0)
-  {
-    write("[BLE_NM_TEST][TC%02d][RX424 INTERVAL] %d.%02d ms",
-          g_activeTc, interval / TICKS_PER_MS, interval % TICKS_PER_MS);
-  }
-
   if (!base424IsValid(dlc, source, reserved))
   {
     g_previousRepeatSts = repeatSts;
     return;
   }
 
-  /* ---- TC01: one valid field sample only ---- */
+  /* ---- TC01：检查一帧有效基础字段 ---- */
   if (g_activeTc == TC01_BASE_FIELDS && g_tcState == ST_WAIT_FIRST_424)
   {
     cancelTimer(g_responseTimer);
-    write("[BLE_NM_TEST][TC01][CHECK][PASS] BLE NM base fields");
-    write("Expected: DLC=8 Source=0x24 Reserved=0");
-    write("Actual: DLC=%d Source=0x%02X Reserved=%d RMR=%d AWB=%d RepeatSts=%d",
-          dlc, source, reserved, rmr, awb, repeatSts);
+    write("[TC01][检查通过] BLE NM基础字段符合要求");
+    write("  DLC：%d", dlc);
+    write("  SourceNodeID：0x%02X", source);
+    write("  Reserved Bit3：%d", reserved);
+    write("  记录项：RMR=%d AWB=%d RepeatSts=%d", rmr, awb, repeatSts);
     g_previousRepeatSts = repeatSts;
     startCleanup(VERDICT_PASS);
     return;
   }
 
-  /* ---- TC02: first passive response and non-hard Immediate observation ---- */
+  /* ---- TC02：被动唤醒响应，Immediate NM仅观察 ---- */
   if (g_activeTc == TC02_PASSIVE_WAKE && g_tcState == ST_WAIT_FIRST_424)
   {
     cancelTimer(g_responseTimer);
@@ -978,18 +1080,20 @@ on message 0x424
     }
 
     responseDelta = timestamp - g_trigger421Timestamp;
-    write("[BLE_NM_TEST][TC02][CHECK][PASS] BLE passive wake response fields");
-    write("Expected: DLC=8 Source=0x24 RepeatSts=1 Reserved=0");
-    write("Actual: DLC=%d Source=0x%02X RepeatSts=%d Reserved=%d AWB=%d",
-          dlc, source, repeatSts, reserved, awb);
-    write("[BLE_NM_TEST][TC02][TIMING] 0x421 actual bus timestamp=%d.%02d ms",
+    write("[TC02][检查通过] BLE被动唤醒响应符合要求");
+    write("  DLC：%d", dlc);
+    write("  SourceNodeID：0x%02X", source);
+    write("  RepeatSts：%d", repeatSts);
+    write("  Reserved Bit3：%d", reserved);
+    write("  记录项：AWB=%d", awb);
+    write("[TC02][时间] 实际0x421时间：%d.%02dms",
           g_trigger421Timestamp / TICKS_PER_MS,
           g_trigger421Timestamp % TICKS_PER_MS);
-    write("[BLE_NM_TEST][TC02][TIMING] 0x424 first response timestamp=%d.%02d ms",
+    write("[TC02][时间] 首帧0x424时间：%d.%02dms",
           timestamp / TICKS_PER_MS, timestamp % TICKS_PER_MS);
-    write("[BLE_NM_TEST][TC02][TIMING] Peer NM observed on CAN -> BLE first NM response=%d.%02d ms",
+    write("[TC02][时间] 0x421到首帧0x424：%d.%02dms",
           responseDelta / TICKS_PER_MS, responseDelta % TICKS_PER_MS);
-    write("[BLE_NM_TEST][TC02][INFO] This delta is not internal T_WakeUp or T_START_NM_TX");
+    write("[TC02][说明] 该时间不等同于内部T_WakeUp或T_START_NM_TX");
 
     g_tc02FollowupCount = 0;
     g_immediateArmed = 1;
@@ -1018,16 +1122,15 @@ on message 0x424
         g_immediateIntervalCount = g_immediateIntervalCount + 1;
         g_immediateCount = g_immediateCount + 1;
         g_immediateLastTimestamp = timestamp;
-        write("[BLE_NM_TEST][TC02][OBSERVE] Immediate-like Frame #%d interval=%d.%02d ms",
-              g_immediateCount,
-              interval / TICKS_PER_MS, interval % TICKS_PER_MS);
+        write("[TC02][Immediate观察] Frame #%d，周期%d.%02dms",
+              g_immediateCount, interval / TICKS_PER_MS, interval % TICKS_PER_MS);
       }
       else
       {
         g_immediateStarted = 0;
-        write("[BLE_NM_TEST][TC02][OBSERVE] Immediate-like sequence ended");
-        write("Expected: Observation only; no hard 10-frame requirement in TC02");
-        write("Actual: frames=%d intervals=%d nextInterval=%d.%02d ms RepeatSts=%d",
+        write("[TC02][Immediate观察] 快发阶段结束");
+        write("说明：TC02仅记录，不作为10帧硬判");
+        write("统计：帧数=%d 周期数=%d 下一周期=%d.%02dms RepeatSts=%d",
               g_immediateCount, g_immediateIntervalCount,
               interval / TICKS_PER_MS, interval % TICKS_PER_MS, repeatSts);
       }
@@ -1036,7 +1139,7 @@ on message 0x424
     return;
   }
 
-  /* ---- TC03: manual local active wake and hard Immediate sequence ---- */
+  /* ---- TC03：人工主动唤醒，Immediate NM硬判 ---- */
   if (g_activeTc == TC03_LOCAL_WAKE && g_tcState == ST_WAIT_MANUAL_WAKE)
   {
     if (awb != 1)
@@ -1056,26 +1159,28 @@ on message 0x424
     if (g_manualMarkerValid != 0)
     {
       responseDelta = timestamp - g_manualMarkerTimestamp;
-      write("[BLE_NM_TEST][TC03][TIMING] External stimulus marker -> first NM response=%d.%02d ms",
+      write("[TC03][时间] 外部刺激标记到首帧NM：%d.%02dms",
             responseDelta / TICKS_PER_MS, responseDelta % TICKS_PER_MS);
     }
     else
     {
       responseDelta = timestamp - g_manualPromptTimestamp;
-      write("[BLE_NM_TEST][TC03][TIMING] Prompt displayed -> first NM response=%d.%02d ms",
+      write("[TC03][时间] 操作提示到首帧NM：%d.%02dms",
             responseDelta / TICKS_PER_MS, responseDelta % TICKS_PER_MS);
     }
-    write("[BLE_NM_TEST][TC03][INFO] Timing is not internal T_WakeUp or T_START_NM_TX");
-    write("[BLE_NM_TEST][TC03][CHECK][PASS] Valid active-wakeup first frame");
-    write("Expected: DLC=8 Source=0x24 AWB=1 RepeatSts=1 Reserved=0");
-    write("Actual: DLC=%d Source=0x%02X AWB=%d RepeatSts=%d Reserved=%d",
-          dlc, source, awb, repeatSts, reserved);
+    write("[TC03][说明] 该时间不等同于内部T_WakeUp或T_START_NM_TX");
+    write("[TC03][检查通过] BLE主动唤醒首帧符合要求");
+    write("  DLC：%d", dlc);
+    write("  SourceNodeID：0x%02X", source);
+    write("  AWB：%d", awb);
+    write("  RepeatSts：%d", repeatSts);
+    write("  Reserved Bit3：%d", reserved);
     g_previousRepeatSts = repeatSts;
     startHardImmediate(timestamp);
     return;
   }
 
-  /* ---- TC04: peer hold and release external behavior ---- */
+  /* ---- TC04：观察peer保持与释放行为 ---- */
   if (g_activeTc == TC04_PEER_HOLD && g_tcState == ST_WAIT_FIRST_424)
   {
     cancelTimer(g_responseTimer);
@@ -1088,9 +1193,9 @@ on message 0x424
     }
     g_tc04HoldStartTimestamp = timestamp;
     g_tcState = ST_TC04_HOLD;
-    write("[BLE_NM_TEST][TC04][STEP] Network hold observation started");
-    write("Expected: BLE 0x424 remains externally observable for %d ms", TC04_HOLD_MS);
-    write("Actual: first response received; collecting hold behavior");
+    write("[TC04][步骤] 开始观察Peer NM保持网络行为");
+    write("要求：%dms内持续观察到BLE 0x424", TC04_HOLD_MS);
+    write("状态：已收到首帧，继续统计");
     setTimer(g_observationTimer, TC04_HOLD_MS);
     g_previousRepeatSts = repeatSts;
     return;
@@ -1108,7 +1213,7 @@ on message 0x424
         {
           g_tc04NormalGoodIntervals = g_tc04NormalGoodIntervals + 1;
         }
-        write("[BLE_NM_TEST][TC04][NORMAL OBSERVE] interval=%d.%02d ms goodCount=%d",
+        write("[TC04][Normal观察] 周期=%d.%02dms，符合次数=%d",
               interval / TICKS_PER_MS, interval % TICKS_PER_MS,
               g_tc04NormalGoodIntervals);
       }
@@ -1130,7 +1235,7 @@ on message 0x424
     return;
   }
 
-  /* ---- TC05: establish normal state, observe RMR, then hard Immediate ---- */
+  /* ---- TC05：建立Normal状态，RMR触发后硬判Immediate NM ---- */
   if (g_activeTc == TC05_RMR_REPEAT && g_tcState == ST_WAIT_NORMAL)
   {
     cancelTimer(g_responseTimer);
@@ -1139,7 +1244,7 @@ on message 0x424
       if (g_tc05NormalLastTimestamp != 0)
       {
         interval = timestamp - g_tc05NormalLastTimestamp;
-        write("[BLE_NM_TEST][TC05][NORMAL PRECONDITION] interval=%d.%02d ms",
+        write("[TC05][Normal前置] BLE NM周期=%d.%02dms",
               interval / TICKS_PER_MS, interval % TICKS_PER_MS);
         if (interval >= NORMAL_MIN_TICKS && interval <= NORMAL_MAX_TICKS)
         {
@@ -1154,9 +1259,9 @@ on message 0x424
 
       if (g_tc05NormalGoodIntervals >= 2)
       {
-        write("[BLE_NM_TEST][TC05][CHECK][PASS] Normal activity precondition");
-        write("Expected: RepeatSts=0 and at least two 450~550 ms intervals");
-        write("Actual: RepeatSts=%d validIntervals=%d",
+        write("[TC05][检查通过] 正常网络活动前置条件满足");
+        write("要求：RepeatSts = 0，至少两个周期为450~550ms");
+        write("实际：RepeatSts = %d，有效周期数 = %d",
               repeatSts, g_tc05NormalGoodIntervals);
         g_previousRepeatSts = 0;
         triggerTc05Rmr();
@@ -1184,17 +1289,14 @@ on message 0x424
     {
       cancelTimer(g_responseTimer);
       responseDelta = timestamp - g_trigger421Timestamp;
-      write("[BLE_NM_TEST][TC05][CHECK][PASS] New RepeatSts 0->1 transition");
-      write("Expected: First post-RMR transition 0->1");
-      write("Actual: transition observed after %d.%02d ms",
+      write("[TC05][检查通过] 检测到新的RepeatSts 0 -> 1");
+      write("触发后响应时间：%d.%02dms",
             responseDelta / TICKS_PER_MS, responseDelta % TICKS_PER_MS);
       g_previousRepeatSts = repeatSts;
       startHardImmediate(timestamp);
       return;
     }
 
-    write("[BLE_NM_TEST][TC05][ARMED] Waiting for new RepeatSts 0->1; previous=%d current=%d",
-          previousRepeat, repeatSts);
     g_previousRepeatSts = repeatSts;
     return;
   }
@@ -1211,7 +1313,7 @@ on message 0x424
 }
 
 /*========================================================================
-  Workflow timers
+  测试流程timer
   ========================================================================*/
 on timer g_stepTimer
 {
@@ -1225,9 +1327,9 @@ on timer g_stepTimer
         @sysvar::nm::peerNmCycleMs == PEER_NORMAL_CYCLE_MS &&
         @sysvar::nm::peerSendOnceCmd == 0)
     {
-      write("[BLE_NM_TEST][TC%02d][INIT][PASS] Peer reset acknowledged", g_activeTc);
-      write("Expected: Test Mode=1 peerEnable=0 RMR=0 AWB=0 cycle=500 sendOnce=0");
-      write("Actual: Test Mode=%d peerEnable=%d RMR=%d AWB=%d cycle=%d sendOnce=%d",
+      write("[TC%02d][初始化完成] VIU测试控制量已复位", g_activeTc);
+      write("要求：Test Mode=1，Peer停止，RMR=0，AWB=0，周期=500ms，单发命令=0");
+      write("实际：Test Mode=%d，Peer=%d，RMR=%d，AWB=%d，周期=%dms，单发命令=%d",
             @sysvar::nm::nmTestMode,
             @sysvar::nm::peerNmEnable,
             @sysvar::nm::peerRmr,
@@ -1260,7 +1362,7 @@ on timer g_stepTimer
         @sysvar::nm::peerNmCycleMs == PEER_NORMAL_CYCLE_MS &&
         @sysvar::nm::peerSendOnceCmd == 0)
     {
-      write("[BLE_NM_TEST][TC%02d][CLEANUP] COMPLETE", g_activeTc);
+      write("[TC%02d][清理完成] VIU测试控制量已恢复安全值", g_activeTc);
       writeFinalVerdict();
     }
     else
@@ -1268,16 +1370,8 @@ on timer g_stepTimer
       g_cleanupPollCount = g_cleanupPollCount + 1;
       if (g_cleanupPollCount >= RESET_POLL_LIMIT)
       {
-        write("[BLE_NM_TEST][TC%02d][CLEANUP ERROR]", g_activeTc);
-        write("Reason: Peer cleanup acknowledgement timed out");
-        write("Expected: reset=0 enable=0 RMR=0 AWB=0 cycle=500 sendOnce=0");
-        write("Actual: reset=%d enable=%d RMR=%d AWB=%d cycle=%d sendOnce=%d",
-              @sysvar::nm::peerResetCmd,
-              @sysvar::nm::peerNmEnable,
-              @sysvar::nm::peerRmr,
-              @sysvar::nm::peerAwb,
-              @sysvar::nm::peerNmCycleMs,
-              @sysvar::nm::peerSendOnceCmd);
+        g_failureReason = FAIL_RESET_TIMEOUT;
+        g_failureActual = g_cleanupPollCount;
         g_pendingVerdict = VERDICT_FAIL;
         writeFinalVerdict();
       }
@@ -1295,9 +1389,9 @@ on timer g_stepTimer
     {
       @sysvar::nm::peerRmr = 0;
       g_tc05ControlPhase = 2;
-      write("[BLE_NM_TEST][TC05][STEP] RMR command cleared; start control separation delay");
-      write("Expected: peerRmr=0, then %d ms test-control delay", TC05_RMR_SEPARATION_MS);
-      write("Actual: peerRmr=%d", @sysvar::nm::peerRmr);
+      write("[TC05][步骤] RMR命令已清零，开始报文分离等待");
+      write("要求：peerRmr = 0，等待%dms后恢复周期发送", TC05_RMR_SEPARATION_MS);
+      write("实际：peerRmr = %d", @sysvar::nm::peerRmr);
       setTimer(g_stepTimer, TC05_RMR_SEPARATION_MS);
     }
     else
@@ -1311,9 +1405,9 @@ on timer g_stepTimer
   {
     @sysvar::nm::peerNmEnable = 1;
     g_tc05ControlPhase = 3;
-    write("[BLE_NM_TEST][TC05][STEP] Normal peer periodic NM restored");
-    write("Expected: restore after 5~10 ms control-only separation");
-    write("Actual: separation=%d ms peerEnable=%d",
+    write("[TC05][步骤] 已恢复VIU周期发送0x421");
+    write("要求：完成5~10ms测试控制分离后恢复");
+    write("实际：分离时间=%dms，peerEnable=%d",
           TC05_RMR_SEPARATION_MS, @sysvar::nm::peerNmEnable);
   }
 }
@@ -1323,19 +1417,18 @@ on timer g_quietTimer
   if (g_tcState == ST_WAIT_QUIET_BASE)
   {
     g_tcState = ST_QUIET_GUARD;
-    write("[BLE_NM_TEST][TC%02d][QUIET] Base wait completed", g_activeTc);
-    write("Expected: Additional guard without any 0x424");
-    write("Actual: Starting %d ms guard", QUIET_GUARD_MS);
+    write("[TC%02d][静默等待] %dms基础静默完成", g_activeTc, QUIET_BASE_MS);
+    write("状态：开始%dms保护时间", QUIET_GUARD_MS);
     setTimer(g_quietTimer, QUIET_GUARD_MS);
   }
   else if (g_tcState == ST_QUIET_GUARD)
   {
-    write("[BLE_NM_TEST][TC%02d][QUIET][PASS] External NM quiet condition satisfied",
-          g_activeTc);
-    write("Expected: %d ms base + %d ms guard without BLE 0x424",
+    write("[TC%02d][静默检查通过]", g_activeTc);
+    write("要求：%dms基础静默 + %dms保护时间内无0x424",
           QUIET_BASE_MS, QUIET_GUARD_MS);
-    write("Actual: quiet guard completed; restartCount=%d", g_quietRestartCount);
-    write("[BLE_NM_TEST][INFO] External quiet does not prove internal Bus Sleep State");
+    write("实际：静默条件满足");
+    write("期间重新等待次数：%d", g_quietRestartCount);
+    write("说明：外部静默不能证明BLE内部已进入Bus-Sleep");
 
     clearRx424Stats();
     clearImmediateStats();
@@ -1343,9 +1436,8 @@ on timer g_quietTimer
     if (g_activeTc == TC02_PASSIVE_WAKE)
     {
       g_tcState = ST_WAIT_PEER_421;
-      write("[BLE_NM_TEST][TC02][STEP] Request one peer NM through System Variable");
-      write("Expected: Read-only observer sees actual 0x421 before BLE response");
-      write("Actual: peerSendOnceCmd=1 requested");
+      write("[TC02][步骤] 请求VIU发送一帧0x421");
+      write("状态：等待在CAN总线上实际观察到0x421");
       @sysvar::nm::peerSendOnceCmd = 1;
       setTimer(g_responseTimer, 1200);
     }
@@ -1418,9 +1510,9 @@ on timer g_immediateGapTimer
   else if ((g_activeTc == TC03_LOCAL_WAKE || g_activeTc == TC05_RMR_REPEAT) &&
            g_tcState == ST_IMMEDIATE_GUARD)
   {
-    write("[BLE_NM_TEST][TC%02d][CHECK][PASS] Independent 11th-frame guard", g_activeTc);
-    write("Expected: Exactly 10 Immediate frames and 9 intervals");
-    write("Actual: frames=%d intervals=%d; no extra frame within 22 ms",
+    write("[TC%02d][Immediate] 第11帧检查通过", g_activeTc);
+    write("要求：不得在22ms范围内出现第11个Immediate NM");
+    write("实际：未检测到额外Immediate帧，帧数=%d，周期数=%d",
           g_immediateCount, g_immediateIntervalCount);
     startCleanup(VERDICT_PASS);
   }
@@ -1436,9 +1528,9 @@ on timer g_observationTimer
 
   if (g_activeTc == TC02_PASSIVE_WAKE && g_tcState == ST_OBSERVE_TC02)
   {
-    write("[BLE_NM_TEST][TC02][OBSERVATION COMPLETE]");
-    write("Expected: Follow-up BLE NM exists; Immediate data is observation-only");
-    write("Actual: followUp=%d immediateLikeFrames=%d immediateIntervals=%d",
+    write("[TC02][观察完成] BLE后续NM与Immediate NM统计");
+    write("说明：Immediate NM数据仅观察，不作为TC02硬判");
+    write("实际：后续报文=%d，Immediate样本帧=%d，周期数=%d",
           g_tc02FollowupCount, g_immediateCount, g_immediateIntervalCount);
     if (g_tc02FollowupCount <= 0)
     {
@@ -1452,9 +1544,9 @@ on timer g_observationTimer
   else if (g_activeTc == TC04_PEER_HOLD && g_tcState == ST_TC04_HOLD)
   {
     holdTicks = nowTicks - g_tc04HoldStartTimestamp;
-    write("[BLE_NM_TEST][TC04][HOLD OBSERVATION COMPLETE]");
-    write("Expected: BLE 0x424 remains present for %d ms", TC04_HOLD_MS);
-    write("Actual: duration=%d.%02d ms rx=%d normalGoodIntervals=%d",
+    write("[TC04][保持观察完成]");
+    write("要求：%dms内持续存在BLE 0x424", TC04_HOLD_MS);
+    write("实际：观察%d.%02dms，报文数=%d，Normal有效周期=%d",
           holdTicks / TICKS_PER_MS, holdTicks % TICKS_PER_MS,
           g_tc04HoldRxCount, g_tc04NormalGoodIntervals);
 
@@ -1469,9 +1561,9 @@ on timer g_observationTimer
     g_tc04ReleaseStartTimestamp = nowTicks;
     @sysvar::nm::peerNmEnable = 0;
     g_tcState = ST_TC04_RELEASE;
-    write("[BLE_NM_TEST][TC04][STEP] Peer NM stopped; release observation started");
-    write("Expected: Observe external BLE NM release behavior for %d ms", TC04_RELEASE_MS);
-    write("Actual: peerNmEnable=%d", @sysvar::nm::peerNmEnable);
+    write("[TC04][步骤] 已停止Peer NM，开始观察网络释放行为");
+    write("要求：持续观察%dms", TC04_RELEASE_MS);
+    write("实际：peerNmEnable = %d", @sysvar::nm::peerNmEnable);
     setTimer(g_observationTimer, TC04_RELEASE_MS);
   }
   else if (g_activeTc == TC04_PEER_HOLD && g_tcState == ST_TC04_RELEASE)
@@ -1481,14 +1573,14 @@ on timer g_observationTimer
     else
       finalQuietTicks = nowTicks - g_tc04LastRelease424Timestamp;
 
-    write("[BLE_NM_TEST][TC04][RELEASE OBSERVATION COMPLETE]");
-    write("Expected: External observation only; at least %d ms final 0x424 quiet",
+    write("[TC04][释放观察完成]");
+    write("要求：观察窗口末尾至少%dms无0x424",
           TC04_FINAL_QUIET_MS);
-    write("Actual: releaseRx=%d finalQuiet=%d.%02d ms observation=%d ms",
+    write("实际：释放阶段报文数=%d，末尾静默=%d.%02dms，观察时间=%dms",
           g_tc04ReleaseRxCount,
           finalQuietTicks / TICKS_PER_MS, finalQuietTicks % TICKS_PER_MS,
           TC04_RELEASE_MS);
-    write("[BLE_NM_TEST][INFO] No claim of exact internal RSS/PBSM/BSM state");
+    write("说明：本测试不判定内部RSS、PBSM或BSM的精确状态");
 
     if (finalQuietTicks < (TC04_FINAL_QUIET_MS * TICKS_PER_MS))
     {

@@ -260,7 +260,7 @@ void resetTestModeState()
   @sysvar::nm::peerNmCycleMs = NM_DEFAULT_PEER_CYCLE_MS;
   @sysvar::nm::peerRmr = 0;
   @sysvar::nm::peerAwb = 0;
-  write("[VIU] NM Test Mode已复位: 状态Bus-Sleep, 0x421停止发送");
+  write("[VIU][Test Mode] 已复位：当前为Bus-Sleep，停止发送0x421");
 }
 
 void enterRepeatMessage(byte activeWake, byte wr, byte rmr)
@@ -280,7 +280,7 @@ void enterRepeatMessage(byte activeWake, byte wr, byte rmr)
   @sysvar::nm::viuNmActive = 1;
   setTimer(g_nmImmediateTimer, 10);
   setTimer(g_nmRepeatTimer, NM_REPEAT_TIME_MS);
-  write("[VIU] NM -> Repeat Message State (Immediate %d帧@%dms, RMS=%dms, AWB=%d RMR=%d)",
+  write("[VIU][NM状态] 进入Repeat Message：Immediate NM %d帧，周期%dms，RMS=%dms，AWB=%d，RMR=%d",
         NM_IMMEDIATE_FRAMES, NM_IMMEDIATE_CYCLE_MS, NM_REPEAT_TIME_MS, activeWake, rmr);
 }
 
@@ -291,7 +291,7 @@ void enterNormalOperation()
   g_nmActiveWake = 0;
   g_nmWr = 0;
   @sysvar::nm::viuNmActive = 1;
-  write("[VIU] NM -> Normal Operation State (周期%dms)", NM_NORMAL_CYCLE_MS);
+  write("[VIU][NM状态] 进入Normal Mode：NM周期%dms", NM_NORMAL_CYCLE_MS);
 }
 
 void enterReadySleep()
@@ -304,7 +304,7 @@ void enterReadySleep()
   g_nmWr = 0;
   @sysvar::nm::viuNmActive = 0;
   setTimer(g_nmSleepTimer, NM_TIMEOUT_MS);
-  write("[VIU] NM -> Ready Sleep State (停止发送NM, %dms后进入Prepare Bus-Sleep)", NM_TIMEOUT_MS);
+  write("[VIU][NM状态] 进入Ready Sleep：停止发送NM，%dms后进入Prepare Bus-Sleep", NM_TIMEOUT_MS);
 }
 
 void enterPrepareSleep()
@@ -313,7 +313,7 @@ void enterPrepareSleep()
   g_nmState = NM_ST_PREPARE_SLEEP;
   stopApp();
   setTimer(g_nmSleepTimer, NM_WAIT_BUS_SLEEP_MS);
-  write("[VIU] NM -> Prepare Bus-Sleep (停应用报文, %dms后Bus-Sleep)", NM_WAIT_BUS_SLEEP_MS);
+  write("[VIU][NM状态] 进入Prepare Bus-Sleep：停止应用报文，%dms后进入Bus-Sleep", NM_WAIT_BUS_SLEEP_MS);
 }
 
 void enterBusSleep()
@@ -326,14 +326,14 @@ void enterBusSleep()
   g_nmWr = 0;
   @sysvar::nm::viuNmActive = 0;
   @sysvar::nm::bg24Awake = 0;
-  write("[VIU] NM -> Bus-Sleep (全部停发)");
+  write("[VIU][NM状态] 进入Bus-Sleep：全部停止发送");
 }
 
 void activeWakeup()
 {
   if (isNmTestMode())
   {
-    write("[VIU] NM Test Mode: 忽略普通联调activeWakeup");
+    write("[VIU][Test Mode] 已忽略普通联调主动唤醒请求");
     return;
   }
   g_networkRequested = 1;
@@ -344,14 +344,14 @@ void requestSleep()
 {
   if (isNmTestMode())
   {
-    write("[VIU] NM Test Mode: 忽略普通联调休眠请求");
+    write("[VIU][Test Mode] 已忽略普通联调休眠请求");
     return;
   }
 
   g_networkRequested = 0;
   if (g_nmState == NM_ST_REPEAT)
   {
-    write("[VIU] NM网络已释放: 保持RMS至%dms到期后进入Ready Sleep", NM_REPEAT_TIME_MS);
+    write("[VIU][NM状态] 网络需求已释放：RMS保持至%dms到期后进入Ready Sleep", NM_REPEAT_TIME_MS);
   }
   else if (g_nmState == NM_ST_NORMAL)
   {
@@ -359,11 +359,11 @@ void requestSleep()
   }
   else if (g_nmState == NM_ST_READY_SLEEP)
   {
-    write("[VIU] NM: 已在Ready Sleep");
+    write("[VIU][NM状态] 当前已处于Ready Sleep");
   }
   else
   {
-    write("[VIU] NM: 已在Prepare/Bus-Sleep");
+    write("[VIU][NM状态] 当前已处于Prepare Bus-Sleep或Bus-Sleep");
   }
 }
 
@@ -373,15 +373,13 @@ void handleBg24Nm(byte bg24Awb, byte bg24Rmr, byte bg24Rms)
 
   if (isNmTestMode())
   {
-    write("[VIU] NM Test Mode: 仅记录BLE 0x424 (AWB=%d RMR=%d RepeatSts=%d), 不回复0x421",
-          bg24Awb, bg24Rmr, bg24Rms);
     return;
   }
 
   if (g_nmState == NM_ST_BUS_SLEEP || g_nmState == NM_ST_PREPARE_SLEEP)
   {
     g_networkRequested = 0;
-    write("[VIU] 收到BLE 0x424 -> 被动唤醒");
+    write("[VIU][BLE NM] 收到0x424，执行被动网络唤醒");
     enterRepeatMessage(0, 0x02, 0);
     return;
   }
@@ -390,20 +388,20 @@ void handleBg24Nm(byte bg24Awb, byte bg24Rmr, byte bg24Rms)
   {
     if (bg24Rmr != 0)
     {
-      write("[VIU] Ready Sleep收到BLE RMR=1 -> Repeat Message State");
+      write("[VIU][BLE NM] Ready Sleep收到RMR=1，进入Repeat Message");
       enterRepeatMessage(0, 0x02, 0);
     }
     else
     {
       setTimer(g_nmSleepTimer, NM_TIMEOUT_MS);
-      write("[VIU] Ready Sleep收到BLE NM -> 重启%dms NM Timeout", NM_TIMEOUT_MS);
+      write("[VIU][BLE NM] Ready Sleep收到NM，重新启动%dms NM Timeout", NM_TIMEOUT_MS);
     }
     return;
   }
 
   if (g_nmState == NM_ST_NORMAL && bg24Rmr != 0)
   {
-    write("[VIU] Normal Operation收到BLE RMR=1 -> Repeat Message State");
+    write("[VIU][BLE NM] Normal Mode收到RMR=1，进入Repeat Message");
     enterRepeatMessage(0, 0x02, 0);
   }
 }
@@ -440,13 +438,13 @@ on start
   if (isNmTestMode())
   {
     resetTestModeState();
-    write("[VIU] VIU_Sim启动: NM Test Mode, 默认不发送0x421");
+    write("[VIU] VIU_Sim启动：当前为Test Mode，默认不发送0x421");
   }
   else
   {
     /* Normal Mode保留上电主动唤醒联调行为 */
     activeWakeup();
-    write("[VIU] VIU_Sim启动: Normal Mode, 主动唤醒");
+    write("[VIU] VIU_Sim启动：当前为Normal Mode，执行主动唤醒");
   }
 
   write("[VIU] VIU_Sim 启动 (IL 发 0x217/0x282, CAPL 发 0x61A/0x421)");
@@ -562,7 +560,7 @@ on timer g_nmImmediateTimer
   else
   {
     setTimer(g_nmNormalTimer, NM_NORMAL_CYCLE_MS);
-    write("[VIU] Immediate NM完成: 精确%d帧, 继续保持RMS并改为%dms周期",
+    write("[VIU][NM状态] Immediate NM完成：共%d帧，继续保持RMS并切换为%dms周期",
           NM_IMMEDIATE_FRAMES, NM_NORMAL_CYCLE_MS);
   }
 }
@@ -598,7 +596,6 @@ on timer g_peerNmTimer
     @sysvar::nm::viuNmActive = 0;
     return;
   }
-  write("[DEBUG] g_peerNmTimer fired, count before=%d",g_viuNmSentCount);
   nmSendFrame();
   @sysvar::nm::viuNmActive = 1;
   setTimer(g_peerNmTimer, getPeerNmCycleMs());
@@ -645,7 +642,7 @@ on sysvar nm::nmTestMode
   if (isNmTestMode())
   {
     resetTestModeState();
-    write("[VIU] 切换到NM Test Mode: 0x424仅记录, 0x421由peer*变量控制");
+    write("[VIU] 已切换到Test Mode：0x424仅记录，0x421由peer* System Variable控制");
   }
   else
   {
@@ -653,7 +650,7 @@ on sysvar nm::nmTestMode
     stopApp();
     @sysvar::nm::peerNmEnable = 0;
     activeWakeup();
-    write("[VIU] 切换到Normal Mode: 恢复普通联调主动唤醒");
+    write("[VIU] 已切换到Normal Mode：恢复普通联调主动唤醒");
   }
 }
 
@@ -671,12 +668,12 @@ on sysvar nm::peerNmEnable
     nmSendFrame();
     @sysvar::nm::viuNmActive = 1;
     setTimer(g_peerNmTimer, getPeerNmCycleMs());
-    write("[VIU] NM Test Mode: 周期0x421启动, cycle=%dms", getPeerNmCycleMs());
+    write("[VIU][Test Mode] 已启动0x421周期发送，周期=%dms", getPeerNmCycleMs());
   }
   else
   {
     @sysvar::nm::viuNmActive = 0;
-    write("[VIU] NM Test Mode: 周期0x421停止");
+    write("[VIU][Test Mode] 已停止0x421周期发送");
   }
 }
 
@@ -686,7 +683,7 @@ on sysvar nm::peerNmCycleMs
   {
     cancelTimer(g_peerNmTimer);
     setTimer(g_peerNmTimer, getPeerNmCycleMs());
-    write("[VIU] NM Test Mode: 0x421周期更新为%dms", getPeerNmCycleMs());
+    write("[VIU][Test Mode] 0x421发送周期已更新为%dms", getPeerNmCycleMs());
   }
 }
 
@@ -697,12 +694,12 @@ on sysvar nm::peerSendOnceCmd
   if (isNmTestMode())
   {
     nmSendFrame();
-    write("[VIU] NM Test Mode: 单次发送一帧0x421 (RMR=%d AWB=%d)",
+    write("[VIU][Test Mode] 已单次发送一帧0x421，RMR=%d，AWB=%d",
           @sysvar::nm::peerRmr, @sysvar::nm::peerAwb);
   }
   else
   {
-    write("[VIU] Normal Mode: 忽略peerSendOnceCmd");
+    write("[VIU][Normal Mode] 已忽略peerSendOnceCmd");
   }
   @sysvar::nm::peerSendOnceCmd = 0;
 }
@@ -717,7 +714,7 @@ on sysvar nm::peerResetCmd
   }
   else
   {
-    write("[VIU] Normal Mode: 忽略peerResetCmd");
+    write("[VIU][Normal Mode] 已忽略peerResetCmd");
   }
   @sysvar::nm::peerResetCmd = 0;
 }
@@ -755,7 +752,7 @@ on key 'b'
   g_bg24NmFastCount = 5;
   setTimer(g_bg24NmTimer, 10);
   handleBg24Nm(1, 1, 1);            /* Normal Mode联动; Test Mode仅记录 */
-  write("[VIU] 模拟 BG24 发送 0x424 NM (AWB=1 RMR=1 RMS=1, 5帧@50ms)");
+  write("[VIU][模拟BLE NM] 已发送0x424：AWB=1，RMR=1，RepeatSts=1，5帧，周期50ms");
 }
 
 /*========================================================================
