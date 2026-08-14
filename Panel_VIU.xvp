@@ -1,0 +1,789 @@
+<?xml version="1.0"?>
+<Panel Type="Vector.CANalyzer.Panels.PanelSerializer, Vector.CANalyzer.Panels.Serializer, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null">
+  <Object Type="Vector.CANalyzer.Panels.Runtime.Panel, Vector.CANalyzer.Panels.Common, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="Panel" Children="Controls" ControlName="Panel_VIU">
+    <Object Type="Vector.CANalyzer.Panels.Design.ButtonControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="ButtonControl3" Children="Controls" ControlName="Button 2">
+      <Property Name="Name">ButtonControl3</Property>
+      <Property Name="Size">75, 23</Property>
+      <Property Name="Location">240, 193</Property>
+      <Property Name="Text">VIN发送控制</Property>
+      <Property Name="SymbolConfiguration">5;16;viu_tx;;;vin_en;1;;;-1;;;</Property>
+      <Property Name="TabIndex">55</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.TextBoxControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="TextBoxControl13" Children="Controls" ControlName="Input/Output Box 5">
+      <Property Name="Name">TextBoxControl13</Property>
+      <Property Name="Size">160, 21</Property>
+      <Property Name="Location">391, 162</Property>
+      <Property Name="AlarmUpperTextColor">WindowText</Property>
+      <Property Name="ValueDecimalPlaces">0</Property>
+      <Property Name="AlarmLowerBkgColor">Salmon</Property>
+      <Property Name="ValueDisplay">Decimal</Property>
+      <Property Name="AlarmUpperBkgColor">IndianRed</Property>
+      <Property Name="AlarmLowerTextColor">WindowText</Property>
+      <Property Name="AlarmGeneralSettings">1;2;0;1</Property>
+      <Property Name="DisplayLabel">Left</Property>
+      <Property Name="DescriptionText">自动指令使能:</Property>
+      <Property Name="DescriptionSize">85, 23</Property>
+      <Property Name="SymbolConfiguration">5;2;BCAN;BCAN;BLE_KEY_INFO;BLE_PhoneAutoCmdEnable;1;CANFD1-LSW;;-1;;;</Property>
+      <Property Name="TabIndex">36</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.TextBoxControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="TextBoxControl12" Children="Controls" ControlName="Input/Output Box 4">
+      <Property Name="Name">TextBoxControl12</Property>
+      <Property Name="Size">158, 21</Property>
+      <Property Name="Location">392, 107</Property>
+      <Property Name="AlarmUpperTextColor">WindowText</Property>
+      <Property Name="ValueDecimalPlaces">0</Property>
+      <Property Name="AlarmLowerBkgColor">Salmon</Property>
+      <Property Name="ValueDisplay">Symbolic</Property>
+      <Property Name="AlarmUpperBkgColor">IndianRed</Property>
+      <Property Name="AlarmLowerTextColor">WindowText</Property>
+      <Property Name="AlarmGeneralSettings">1;0;0;100</Property>
+      <Property Name="DisplayLabel">Left</Property>
+      <Property Name="DescriptionText">手机指令:</Property>
+      <Property Name="ValueType">RawValue</Property>
+      <Property Name="DescriptionSize">60, 23</Property>
+      <Property Name="SymbolConfiguration">5;2;BCAN;BCAN;BLE_KEY_INFO;BLE_PhoneCmd;1;CANFD1-LSW;;-1;;;</Property>
+      <Property Name="TabIndex">35</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.TextBoxControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="TextBoxControl11" Children="Controls" ControlName="Input/Output Box 3">
+      <Property Name="Name">TextBoxControl11</Property>
+      <Property Name="Size">159, 21</Property>
+      <Property Name="Location">392, 133</Property>
+      <Property Name="AlarmUpperTextColor">WindowText</Property>
+      <Property Name="ValueDecimalPlaces">0</Property>
+      <Property Name="AlarmLowerBkgColor">Salmon</Property>
+      <Property Name="ValueDisplay">Symbolic</Property>
+      <Property Name="AlarmUpperBkgColor">IndianRed</Property>
+      <Property Name="AlarmLowerTextColor">WindowText</Property>
+      <Property Name="AlarmGeneralSettings">1;0;0;100</Property>
+      <Property Name="DisplayLabel">Left</Property>
+      <Property Name="DescriptionText">自动指令:</Property>
+      <Property Name="ValueType">RawValue</Property>
+      <Property Name="DescriptionSize">60, 23</Property>
+      <Property Name="SymbolConfiguration">5;2;BCAN;BCAN;BLE_KEY_INFO;BLE_PhoneAutoLockCmd;1;CANFD1-LSW;;-1;;;</Property>
+      <Property Name="TabIndex">34</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.TextBoxControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="TextBoxControl10" Children="Controls" ControlName="Input/Output Box 2">
+      <Property Name="Name">TextBoxControl10</Property>
+      <Property Name="Size">159, 21</Property>
+      <Property Name="Location">392, 81</Property>
+      <Property Name="AlarmUpperTextColor">WindowText</Property>
+      <Property Name="ValueDecimalPlaces">0</Property>
+      <Property Name="AlarmLowerBkgColor">Salmon</Property>
+      <Property Name="ValueDisplay">Symbolic</Property>
+      <Property Name="AlarmUpperBkgColor">IndianRed</Property>
+      <Property Name="AlarmLowerTextColor">WindowText</Property>
+      <Property Name="AlarmGeneralSettings">1;0;0;100</Property>
+      <Property Name="DisplayLabel">Left</Property>
+      <Property Name="DescriptionText">手机位置:</Property>
+      <Property Name="ValueType">RawValue</Property>
+      <Property Name="DescriptionSize">60, 23</Property>
+      <Property Name="SymbolConfiguration">5;2;BCAN;BCAN;BLE_KEY_INFO;BLE_PhonePos;1;CANFD1-LSW;;-1;;;</Property>
+      <Property Name="TabIndex">33</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.ComboBoxControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="ComboBoxControl14" Children="Controls" ControlName="Combo Box 4">
+      <Property Name="Name">ComboBoxControl14</Property>
+      <Property Name="Size">123, 20</Property>
+      <Property Name="Location">187, 130</Property>
+      <Property Name="DropDownWidth">64</Property>
+      <Property Name="BackColor">Window</Property>
+      <Property Name="ForeColor">WindowText</Property>
+      <Property Name="TextBackColor">White</Property>
+      <Property Name="DisplayLabel">Left</Property>
+      <Property Name="DescriptionText">尾门:</Property>
+      <Property Name="DescriptionSize">35, 22</Property>
+      <Property Name="SymbolConfiguration">5;2;BCAN;BCAN;VIU_BCMStsInf1;VIU_BCMBackDoorSt;1;CANFD1-LSW;;-1;;;</Property>
+      <Property Name="TabIndex">32</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.ComboBoxControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="ComboBoxControl13" Children="Controls" ControlName="Combo Box 3">
+      <Property Name="Name">ComboBoxControl13</Property>
+      <Property Name="Size">123, 20</Property>
+      <Property Name="Location">187, 102</Property>
+      <Property Name="DropDownWidth">51</Property>
+      <Property Name="BackColor">Window</Property>
+      <Property Name="ForeColor">WindowText</Property>
+      <Property Name="TextBackColor">White</Property>
+      <Property Name="DisplayLabel">Left</Property>
+      <Property Name="DescriptionText">右后门:</Property>
+      <Property Name="DescriptionSize">48, 22</Property>
+      <Property Name="SymbolConfiguration">5;2;BCAN;BCAN;VIU_BCMStsInf1;VIU_BCMRRDoorSt;1;CANFD1-LSW;;-1;;;</Property>
+      <Property Name="TabIndex">31</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.ComboBoxControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="ComboBoxControl12" Children="Controls" ControlName="Combo Box 2">
+      <Property Name="Name">ComboBoxControl12</Property>
+      <Property Name="Size">123, 20</Property>
+      <Property Name="Location">187, 74</Property>
+      <Property Name="DropDownWidth">51</Property>
+      <Property Name="BackColor">Window</Property>
+      <Property Name="ForeColor">WindowText</Property>
+      <Property Name="TextBackColor">White</Property>
+      <Property Name="DisplayLabel">Left</Property>
+      <Property Name="DescriptionText">左后门:</Property>
+      <Property Name="DescriptionSize">48, 22</Property>
+      <Property Name="SymbolConfiguration">5;2;BCAN;BCAN;VIU_BCMStsInf1;VIU_BCMRLDoorSt;1;CANFD1-LSW;;-1;;;</Property>
+      <Property Name="TabIndex">30</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.StaticTextControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="StaticTextControl1" Children="Controls" ControlName="Static Text">
+      <Property Name="Name">StaticTextControl1</Property>
+      <Property Name="Size">340, 16</Property>
+      <Property Name="Location">10, 10</Property>
+      <Property Name="Text">=== VIU 发送设置 (直接设 DBC 信号, IL 自动发) ===</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.ComboBoxControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="ComboBoxControl1" Children="Controls" ControlName="Combo Box">
+      <Property Name="Name">ComboBoxControl1</Property>
+      <Property Name="Size">160, 20</Property>
+      <Property Name="Location">10, 35</Property>
+      <Property Name="DropDownWidth">120</Property>
+      <Property Name="BackColor">Window</Property>
+      <Property Name="ForeColor">WindowText</Property>
+      <Property Name="TextBackColor">White</Property>
+      <Property Name="DisplayLabel">Left</Property>
+      <Property Name="DescriptionText">电源状态:</Property>
+      <Property Name="DescriptionSize">90, 22</Property>
+      <Property Name="SymbolConfiguration">5;2;BCAN;BCAN;VIU_BCMStsInf1;VIU_B_BCMPowerSt;1;CANFD1-LSW;;-1;;;</Property>
+      <Property Name="TabIndex">0</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.ComboBoxControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="ComboBoxControl2" Children="Controls" ControlName="Combo Box">
+      <Property Name="Name">ComboBoxControl2</Property>
+      <Property Name="Size">174, 20</Property>
+      <Property Name="Location">187, 36</Property>
+      <Property Name="DropDownWidth">120</Property>
+      <Property Name="BackColor">Window</Property>
+      <Property Name="ForeColor">WindowText</Property>
+      <Property Name="TextBackColor">White</Property>
+      <Property Name="DisplayLabel">Left</Property>
+      <Property Name="DescriptionText">主驾锁:</Property>
+      <Property Name="DescriptionSize">90, 22</Property>
+      <Property Name="SymbolConfiguration">5;2;BCAN;BCAN;VIU_BCMStsInf1;VIU_BCMDriverDoorLockSt;1;CANFD1-LSW;;-1;;;</Property>
+      <Property Name="TabIndex">1</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.ComboBoxControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="ComboBoxControl3" Children="Controls" ControlName="Combo Box">
+      <Property Name="Name">ComboBoxControl3</Property>
+      <Property Name="Size">160, 20</Property>
+      <Property Name="Location">10, 75</Property>
+      <Property Name="DropDownWidth">120</Property>
+      <Property Name="BackColor">Window</Property>
+      <Property Name="ForeColor">WindowText</Property>
+      <Property Name="TextBackColor">White</Property>
+      <Property Name="DisplayLabel">Left</Property>
+      <Property Name="DescriptionText">左前门:</Property>
+      <Property Name="DescriptionSize">90, 22</Property>
+      <Property Name="SymbolConfiguration">5;2;BCAN;BCAN;VIU_BCMStsInf1;VIU_BCMFLDoorSt;1;CANFD1-LSW;;-1;;;</Property>
+      <Property Name="TabIndex">2</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.ComboBoxControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="ComboBoxControl4" Children="Controls" ControlName="Combo Box">
+      <Property Name="Name">ComboBoxControl4</Property>
+      <Property Name="Size">160, 20</Property>
+      <Property Name="Location">10, 106</Property>
+      <Property Name="DropDownWidth">120</Property>
+      <Property Name="BackColor">Window</Property>
+      <Property Name="ForeColor">WindowText</Property>
+      <Property Name="TextBackColor">White</Property>
+      <Property Name="DisplayLabel">Left</Property>
+      <Property Name="DescriptionText">右前门:</Property>
+      <Property Name="DescriptionSize">90, 22</Property>
+      <Property Name="SymbolConfiguration">5;2;BCAN;BCAN;VIU_BCMStsInf1;VIU_BCMFRDoorSt;1;CANFD1-LSW;;-1;;;</Property>
+      <Property Name="TabIndex">3</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.TextBoxControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="TextBoxControl1" Children="Controls" ControlName="Input/Output Box">
+      <Property Name="Name">TextBoxControl1</Property>
+      <Property Name="Size">160, 21</Property>
+      <Property Name="Location">10, 143</Property>
+      <Property Name="AlarmUpperTextColor">WindowText</Property>
+      <Property Name="ValueDecimalPlaces">0</Property>
+      <Property Name="AlarmLowerBkgColor">Salmon</Property>
+      <Property Name="ValueDisplay">Double</Property>
+      <Property Name="AlarmUpperBkgColor">IndianRed</Property>
+      <Property Name="AlarmLowerTextColor">WindowText</Property>
+      <Property Name="AlarmGeneralSettings">1;0;0;100</Property>
+      <Property Name="DisplayLabel">Left</Property>
+      <Property Name="DescriptionText">油续航Km:</Property>
+      <Property Name="DescriptionSize">90, 23</Property>
+      <Property Name="SymbolConfiguration">5;2;BCAN;BCAN;VIU_B_VIUCrlInfo2;VIU_FuelLeftRange;1;CANFD1-LSW;;-1;;;</Property>
+      <Property Name="TabIndex">4</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.TextBoxControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="TextBoxControl2" Children="Controls" ControlName="Input/Output Box">
+      <Property Name="Name">TextBoxControl2</Property>
+      <Property Name="Size">160, 21</Property>
+      <Property Name="Location">10, 170</Property>
+      <Property Name="AlarmUpperTextColor">WindowText</Property>
+      <Property Name="ValueDecimalPlaces">0</Property>
+      <Property Name="AlarmLowerBkgColor">Salmon</Property>
+      <Property Name="ValueDisplay">Double</Property>
+      <Property Name="AlarmUpperBkgColor">IndianRed</Property>
+      <Property Name="AlarmLowerTextColor">WindowText</Property>
+      <Property Name="AlarmGeneralSettings">1;0;0;100</Property>
+      <Property Name="DisplayLabel">Left</Property>
+      <Property Name="DescriptionText">电续航Km:</Property>
+      <Property Name="DescriptionSize">90, 23</Property>
+      <Property Name="SymbolConfiguration">5;2;BCAN;BCAN;VIU_B_VIUCrlInfo2;VIU_ElcLeftRange;1;CANFD1-LSW;;-1;;;</Property>
+      <Property Name="TabIndex">5</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.TextBoxControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="TextBoxControl3" Children="Controls" ControlName="Input/Output Box">
+      <Property Name="Name">TextBoxControl3</Property>
+      <Property Name="Size">213, 21</Property>
+      <Property Name="Location">10, 197</Property>
+      <Property Name="AlarmUpperTextColor">WindowText</Property>
+      <Property Name="ValueDecimalPlaces">0</Property>
+      <Property Name="AlarmLowerBkgColor">Salmon</Property>
+      <Property Name="ValueDisplay">Decimal</Property>
+      <Property Name="AlarmUpperBkgColor">IndianRed</Property>
+      <Property Name="AlarmLowerTextColor">WindowText</Property>
+      <Property Name="AlarmGeneralSettings">1;0;0;100</Property>
+      <Property Name="DisplayLabel">Left</Property>
+      <Property Name="DescriptionText">VIN码:</Property>
+      <Property Name="DescriptionSize">60, 23</Property>
+      <Property Name="SymbolConfiguration">5;16;viu_tx;;;vinCode;1;;;-1;;;</Property>
+      <Property Name="TabIndex">6</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.StaticTextControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="StaticTextControl2" Children="Controls" ControlName="Static Text">
+      <Property Name="Name">StaticTextControl2</Property>
+      <Property Name="Size">280, 14</Property>
+      <Property Name="Location">10, 222</Property>
+      <Property Name="Text">(VIN由CAPL分帧发0x61A, 改后下周期生效)</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.StaticTextControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="StaticTextControl3" Children="Controls" ControlName="Static Text">
+      <Property Name="Name">StaticTextControl3</Property>
+      <Property Name="Size">280, 16</Property>
+      <Property Name="Location">387, 13</Property>
+      <Property Name="Text">=== BG24 接收显示 (直接绑 DBC 信号) ===</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.StaticTextControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="StaticTextControl4" Children="Controls" ControlName="Static Text">
+      <Property Name="Name">StaticTextControl4</Property>
+      <Property Name="Size">120, 14</Property>
+      <Property Name="Location">387, 36</Property>
+      <Property Name="Text">-- 手机 (0x2BE) --</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.LEDControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="LEDControl1" ControlName="LED Control">
+      <Property Name="Name">LEDControl1</Property>
+      <Property Name="Size">20, 20</Property>
+      <Property Name="Location">387, 55</Property>
+      <Property Name="UsedLEDColorOn">Green</Property>
+      <Property Name="UsedLEDColorOff">Red</Property>
+      <Property Name="SymbolConfiguration">5;2;BCAN;BCAN;BLE_KEY_INFO;BLE_PhoneConnect;1;CANFD1-LSW;;-1;;;</Property>
+      <Property Name="TabIndex">7</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.StaticTextControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="StaticTextControl5" Children="Controls" ControlName="Static Text">
+      <Property Name="Name">StaticTextControl5</Property>
+      <Property Name="Size">70, 13</Property>
+      <Property Name="Location">412, 58</Property>
+      <Property Name="Text">手机连接</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.TextBoxControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="TextBoxControl4" Children="Controls" ControlName="Input/Output Box">
+      <Property Name="Name">TextBoxControl4</Property>
+      <Property Name="Size">140, 21</Property>
+      <Property Name="Location">391, 192</Property>
+      <Property Name="AlarmUpperTextColor">WindowText</Property>
+      <Property Name="ValueDecimalPlaces">0</Property>
+      <Property Name="AlarmLowerBkgColor">Salmon</Property>
+      <Property Name="ValueDisplay">Double</Property>
+      <Property Name="AlarmUpperBkgColor">IndianRed</Property>
+      <Property Name="AlarmLowerTextColor">WindowText</Property>
+      <Property Name="AlarmGeneralSettings">1;0;0;100</Property>
+      <Property Name="DisplayLabel">Left</Property>
+      <Property Name="DescriptionText">RSSI dbm:</Property>
+      <Property Name="DescriptionSize">90, 23</Property>
+      <Property Name="SymbolConfiguration">5;2;BCAN;BCAN;BLE_KEY_INFO;BLE_PhoneRSSI;1;CANFD1-LSW;;-1;;;</Property>
+      <Property Name="TabIndex">11</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.TextBoxControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="TextBoxControl5" Children="Controls" ControlName="Input/Output Box">
+      <Property Name="Name">TextBoxControl5</Property>
+      <Property Name="Size">140, 21</Property>
+      <Property Name="Location">391, 219</Property>
+      <Property Name="AlarmUpperTextColor">WindowText</Property>
+      <Property Name="ValueDecimalPlaces">0</Property>
+      <Property Name="AlarmLowerBkgColor">Salmon</Property>
+      <Property Name="ValueDisplay">Double</Property>
+      <Property Name="AlarmUpperBkgColor">IndianRed</Property>
+      <Property Name="AlarmLowerTextColor">WindowText</Property>
+      <Property Name="AlarmGeneralSettings">1;0;0;100</Property>
+      <Property Name="DisplayLabel">Left</Property>
+      <Property Name="DescriptionText">距离 dm:</Property>
+      <Property Name="DescriptionSize">90, 23</Property>
+      <Property Name="SymbolConfiguration">5;2;BCAN;BCAN;BLE_KEY_INFO;BLE_PhoneDis;1;CANFD1-LSW;;-1;;;</Property>
+      <Property Name="TabIndex">12</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.TextBoxControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="TextBoxControl6" Children="Controls" ControlName="Input/Output Box">
+      <Property Name="Name">TextBoxControl6</Property>
+      <Property Name="Size">140, 21</Property>
+      <Property Name="Location">391, 246</Property>
+      <Property Name="AlarmUpperTextColor">WindowText</Property>
+      <Property Name="ValueDecimalPlaces">0</Property>
+      <Property Name="AlarmLowerBkgColor">Salmon</Property>
+      <Property Name="ValueDisplay">Double</Property>
+      <Property Name="AlarmUpperBkgColor">IndianRed</Property>
+      <Property Name="AlarmLowerTextColor">WindowText</Property>
+      <Property Name="AlarmGeneralSettings">1;0;0;100</Property>
+      <Property Name="DisplayLabel">Left</Property>
+      <Property Name="DescriptionText">状态码:</Property>
+      <Property Name="DescriptionSize">90, 23</Property>
+      <Property Name="SymbolConfiguration">5;2;BCAN;BCAN;BLE_KEY_INFO;BLE_PhoneStateCode;1;CANFD1-LSW;;-1;;;</Property>
+      <Property Name="TabIndex">13</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.TextBoxControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="TextBoxControl7" Children="Controls" ControlName="Input/Output Box">
+      <Property Name="Name">TextBoxControl7</Property>
+      <Property Name="Size">140, 21</Property>
+      <Property Name="Location">391, 273</Property>
+      <Property Name="AlarmUpperTextColor">WindowText</Property>
+      <Property Name="ValueDecimalPlaces">0</Property>
+      <Property Name="AlarmLowerBkgColor">Salmon</Property>
+      <Property Name="ValueDisplay">Double</Property>
+      <Property Name="AlarmUpperBkgColor">IndianRed</Property>
+      <Property Name="AlarmLowerTextColor">WindowText</Property>
+      <Property Name="AlarmGeneralSettings">1;0;0;100</Property>
+      <Property Name="DisplayLabel">Left</Property>
+      <Property Name="DescriptionText">错误码:</Property>
+      <Property Name="DescriptionSize">90, 23</Property>
+      <Property Name="SymbolConfiguration">5;2;BCAN;BCAN;BLE_KEY_INFO;BLE_PhoneErrCode;1;CANFD1-LSW;;-1;;;</Property>
+      <Property Name="TabIndex">14</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.TextBoxControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="TextBoxControl15" Children="Controls" ControlName="Input/Output Box 7">
+      <Property Name="Name">TextBoxControl15</Property>
+      <Property Name="Size">140, 21</Property>
+      <Property Name="Location">391, 300</Property>
+      <Property Name="AlarmUpperTextColor">WindowText</Property>
+      <Property Name="ValueDecimalPlaces">0</Property>
+      <Property Name="AlarmLowerBkgColor">Salmon</Property>
+      <Property Name="ValueDisplay">Double</Property>
+      <Property Name="AlarmUpperBkgColor">IndianRed</Property>
+      <Property Name="AlarmLowerTextColor">WindowText</Property>
+      <Property Name="AlarmGeneralSettings">1;0;0;100</Property>
+      <Property Name="DisplayLabel">Left</Property>
+      <Property Name="DescriptionText">报文计数:</Property>
+      <Property Name="DescriptionSize">90, 23</Property>
+      <Property Name="SymbolConfiguration">5;2;BCAN;BCAN;BLE_KEY_INFO;BLE_2BE_Counter;1;CANFD1-LSW;;-1;;;</Property>
+      <Property Name="TabIndex">38</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.TextBoxControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="TextBoxControl16" Children="Controls" ControlName="Input/Output Box 8">
+      <Property Name="Name">TextBoxControl16</Property>
+      <Property Name="Size">140, 21</Property>
+      <Property Name="Location">391, 327</Property>
+      <Property Name="AlarmUpperTextColor">WindowText</Property>
+      <Property Name="ValueDecimalPlaces">0</Property>
+      <Property Name="AlarmLowerBkgColor">Salmon</Property>
+      <Property Name="ValueDisplay">Double</Property>
+      <Property Name="AlarmUpperBkgColor">IndianRed</Property>
+      <Property Name="AlarmLowerTextColor">WindowText</Property>
+      <Property Name="AlarmGeneralSettings">1;0;0;100</Property>
+      <Property Name="DisplayLabel">Left</Property>
+      <Property Name="DescriptionText">报文CRC:</Property>
+      <Property Name="DescriptionSize">90, 23</Property>
+      <Property Name="SymbolConfiguration">5;2;BCAN;BCAN;BLE_KEY_INFO;BLE_2BE_CRC;1;CANFD1-LSW;;-1;;;</Property>
+      <Property Name="TabIndex">39</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.StaticTextControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="StaticTextControl6" Children="Controls" ControlName="Static Text">
+      <Property Name="Name">StaticTextControl6</Property>
+      <Property Name="Size">120, 14</Property>
+      <Property Name="Location">567, 36</Property>
+      <Property Name="Text">-- 钥匙 (0x2BE) --</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.LEDControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="LEDControl2" ControlName="LED Control">
+      <Property Name="Name">LEDControl2</Property>
+      <Property Name="Size">20, 20</Property>
+      <Property Name="Location">592, 55</Property>
+      <Property Name="UsedLEDColorOn">Green</Property>
+      <Property Name="UsedLEDColorOff">Red</Property>
+      <Property Name="SymbolConfiguration">5;2;BCAN;BCAN;BLE_KEY_INFO;BLE_KeyConnect;1;CANFD1-LSW;;-1;;;</Property>
+      <Property Name="TabIndex">15</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.StaticTextControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="StaticTextControl7" Children="Controls" ControlName="Static Text">
+      <Property Name="Name">StaticTextControl7</Property>
+      <Property Name="Size">70, 13</Property>
+      <Property Name="Location">617, 58</Property>
+      <Property Name="Text">钥匙连接</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.ComboBoxControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="ComboBoxControl8" Children="Controls" ControlName="Combo Box">
+      <Property Name="Name">ComboBoxControl8</Property>
+      <Property Name="Size">170, 20</Property>
+      <Property Name="Location">570, 79</Property>
+      <Property Name="DropDownWidth">120</Property>
+      <Property Name="BackColor">Window</Property>
+      <Property Name="ForeColor">WindowText</Property>
+      <Property Name="TextBackColor">White</Property>
+      <Property Name="DisplayLabel">Left</Property>
+      <Property Name="DescriptionText">钥匙位置:</Property>
+      <Property Name="DescriptionSize">90, 22</Property>
+      <Property Name="SymbolConfiguration">5;2;BCAN;BCAN;BLE_KEY_INFO;BLE_KeyPos;1;CANFD1-LSW;;-1;;;</Property>
+      <Property Name="TabIndex">16</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.ComboBoxControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="ComboBoxControl9" Children="Controls" ControlName="Combo Box">
+      <Property Name="Name">ComboBoxControl9</Property>
+      <Property Name="Size">170, 20</Property>
+      <Property Name="Location">570, 106</Property>
+      <Property Name="DropDownWidth">120</Property>
+      <Property Name="BackColor">Window</Property>
+      <Property Name="ForeColor">WindowText</Property>
+      <Property Name="TextBackColor">White</Property>
+      <Property Name="DisplayLabel">Left</Property>
+      <Property Name="DescriptionText">钥匙指令:</Property>
+      <Property Name="DescriptionSize">90, 22</Property>
+      <Property Name="SymbolConfiguration">5;2;BCAN;BCAN;BLE_KEY_INFO;BLE_KeyCmd;1;CANFD1-LSW;;-1;;;</Property>
+      <Property Name="TabIndex">17</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.ComboBoxControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="ComboBoxControl10" Children="Controls" ControlName="Combo Box">
+      <Property Name="Name">ComboBoxControl10</Property>
+      <Property Name="Size">170, 20</Property>
+      <Property Name="Location">570, 133</Property>
+      <Property Name="DropDownWidth">120</Property>
+      <Property Name="BackColor">Window</Property>
+      <Property Name="ForeColor">WindowText</Property>
+      <Property Name="TextBackColor">White</Property>
+      <Property Name="DisplayLabel">Left</Property>
+      <Property Name="DescriptionText">自动指令:</Property>
+      <Property Name="DescriptionSize">90, 22</Property>
+      <Property Name="SymbolConfiguration">5;2;BCAN;BCAN;BLE_KEY_INFO;BLE_KeyAutoLockCmd;1;CANFD1-LSW;;-1;;;</Property>
+      <Property Name="TabIndex">18</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.TextBoxControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="TextBoxControl14" Children="Controls" ControlName="Input/Output Box 6">
+      <Property Name="Name">TextBoxControl14</Property>
+      <Property Name="Size">160, 21</Property>
+      <Property Name="Location">570, 164</Property>
+      <Property Name="AlarmUpperTextColor">WindowText</Property>
+      <Property Name="ValueDecimalPlaces">0</Property>
+      <Property Name="AlarmLowerBkgColor">Salmon</Property>
+      <Property Name="ValueDisplay">Decimal</Property>
+      <Property Name="AlarmUpperBkgColor">IndianRed</Property>
+      <Property Name="AlarmLowerTextColor">WindowText</Property>
+      <Property Name="AlarmGeneralSettings">1;2;0;1</Property>
+      <Property Name="DisplayLabel">Left</Property>
+      <Property Name="DescriptionText">钥匙自动使能:</Property>
+      <Property Name="DescriptionSize">85, 23</Property>
+      <Property Name="SymbolConfiguration">5;2;BCAN;BCAN;BLE_KEY_INFO;BLE_KeyAutoCmdEnable;1;CANFD1-LSW;;-1;;;</Property>
+      <Property Name="TabIndex">37</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.StaticTextControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="StaticTextControl8" Children="Controls" ControlName="Static Text">
+      <Property Name="Name">StaticTextControl8</Property>
+      <Property Name="Size">140, 14</Property>
+      <Property Name="Location">561, 256</Property>
+      <Property Name="Text">-- CRC 校验 (CAPL) --</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.LEDControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="LEDControl3" ControlName="LED Control">
+      <Property Name="Name">LEDControl3</Property>
+      <Property Name="Size">20, 20</Property>
+      <Property Name="Location">560, 275</Property>
+      <Property Name="UsedLEDColorOn">Green</Property>
+      <Property Name="UsedLEDColorOff">Red</Property>
+      <Property Name="SymbolConfiguration">5;16;bg24_rx;;;crcOk;1;;;-1;;;</Property>
+      <Property Name="TabIndex">19</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.StaticTextControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="StaticTextControl9" Children="Controls" ControlName="Static Text">
+      <Property Name="Name">StaticTextControl9</Property>
+      <Property Name="Size">70, 13</Property>
+      <Property Name="Location">586, 277</Property>
+      <Property Name="Text">CRC OK</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.TextBoxControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="TextBoxControl8" Children="Controls" ControlName="Input/Output Box">
+      <Property Name="Name">TextBoxControl8</Property>
+      <Property Name="Size">148, 21</Property>
+      <Property Name="Location">561, 301</Property>
+      <Property Name="AlarmUpperTextColor">WindowText</Property>
+      <Property Name="ValueDecimalPlaces">0</Property>
+      <Property Name="AlarmLowerBkgColor">Salmon</Property>
+      <Property Name="ValueDisplay">Decimal</Property>
+      <Property Name="AlarmUpperBkgColor">IndianRed</Property>
+      <Property Name="AlarmLowerTextColor">WindowText</Property>
+      <Property Name="AlarmGeneralSettings">1;0;0;100</Property>
+      <Property Name="DisplayLabel">Left</Property>
+      <Property Name="DescriptionText">CRC错误计数:</Property>
+      <Property Name="DescriptionSize">100, 23</Property>
+      <Property Name="SymbolConfiguration">5;16;bg24_rx;;;crcError;1;;;-1;;;</Property>
+      <Property Name="TabIndex">20</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.StaticTextControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="StaticTextControl10" Children="Controls" ControlName="Static Text">
+      <Property Name="Name">StaticTextControl10</Property>
+      <Property Name="Size">380, 16</Property>
+      <Property Name="Location">10, 287</Property>
+      <Property Name="Text">=== 网络管理 NM (0x421 VIU发-CAPL / 0x424 BG24发) ===</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.ButtonControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="ButtonControl1" Children="Controls" ControlName="Button">
+      <Property Name="Name">ButtonControl1</Property>
+      <Property Name="Size">90, 28</Property>
+      <Property Name="Location">10, 310</Property>
+      <Property Name="Text">VIU 唤醒</Property>
+      <Property Name="SymbolConfiguration">5;16;nm;;;viuWakeCmd;1;;;-1;;;</Property>
+      <Property Name="TabIndex">21</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.ButtonControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="ButtonControl2" Children="Controls" ControlName="Button">
+      <Property Name="Name">ButtonControl2</Property>
+      <Property Name="Size">90, 28</Property>
+      <Property Name="Location">133, 310</Property>
+      <Property Name="Text">VIU 休眠</Property>
+      <Property Name="SymbolConfiguration">5;16;nm;;;viuSleepCmd;1;;;-1;;;</Property>
+      <Property Name="TabIndex">22</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.StaticTextControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="StaticTextControl11" Children="Controls" ControlName="Static Text">
+      <Property Name="Name">StaticTextControl11</Property>
+      <Property Name="Size">140, 14</Property>
+      <Property Name="Location">10, 344</Property>
+      <Property Name="Text">VIU NM (0x421 CAPL发):</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.LEDControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="LEDControl4" ControlName="LED Control">
+      <Property Name="Name">LEDControl4</Property>
+      <Property Name="Size">20, 20</Property>
+      <Property Name="Location">150, 342</Property>
+      <Property Name="UsedLEDColorOn">Green</Property>
+      <Property Name="UsedLEDColorOff">Red</Property>
+      <Property Name="SymbolConfiguration">5;16;nm;;;viuNmActive;1;;;-1;;;</Property>
+      <Property Name="TabIndex">23</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.StaticTextControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="StaticTextControl12" Children="Controls" ControlName="Static Text">
+      <Property Name="Name">StaticTextControl12</Property>
+      <Property Name="Size">60, 13</Property>
+      <Property Name="Location">176, 346</Property>
+      <Property Name="Text">发送中</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.TextBoxControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="TextBoxControl9" Children="Controls" ControlName="Input/Output Box">
+      <Property Name="Name">TextBoxControl9</Property>
+      <Property Name="Size">160, 21</Property>
+      <Property Name="Location">10, 367</Property>
+      <Property Name="AlarmUpperTextColor">WindowText</Property>
+      <Property Name="ValueDecimalPlaces">0</Property>
+      <Property Name="AlarmLowerBkgColor">Salmon</Property>
+      <Property Name="ValueDisplay">Decimal</Property>
+      <Property Name="AlarmUpperBkgColor">IndianRed</Property>
+      <Property Name="AlarmLowerTextColor">WindowText</Property>
+      <Property Name="AlarmGeneralSettings">1;0;0;100</Property>
+      <Property Name="DisplayLabel">Left</Property>
+      <Property Name="DescriptionText">0x421发送计数:</Property>
+      <Property Name="DescriptionSize">100, 23</Property>
+      <Property Name="SymbolConfiguration">5;16;nm;;;viuNmSentCount;1;;;-1;;;</Property>
+      <Property Name="TabIndex">24</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.StaticTextControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="StaticTextControl13" Children="Controls" ControlName="Static Text">
+      <Property Name="Name">StaticTextControl13</Property>
+      <Property Name="Size">110, 14</Property>
+      <Property Name="Location">441, 376</Property>
+      <Property Name="Text">BG24 NM (0x424):</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.LEDControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="LEDControl5" ControlName="LED Control">
+      <Property Name="Name">LEDControl5</Property>
+      <Property Name="Size">20, 20</Property>
+      <Property Name="Location">551, 374</Property>
+      <Property Name="UsedLEDColorOn">Green</Property>
+      <Property Name="UsedLEDColorOff">Red</Property>
+      <Property Name="SymbolConfiguration">5;2;BCAN;BCAN;BLE_ASRNM;BLE_CBVAWB;1;CANFD1-LSW;;-1;;;</Property>
+      <Property Name="TabIndex">25</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.StaticTextControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="StaticTextControl14" Children="Controls" ControlName="Static Text">
+      <Property Name="Name">StaticTextControl14</Property>
+      <Property Name="Size">80, 13</Property>
+      <Property Name="Location">576, 376</Property>
+      <Property Name="Text">BG24唤醒中</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.ComboBoxControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="ComboBoxControl11" Children="Controls" ControlName="Combo Box">
+      <Property Name="Name">ComboBoxControl11</Property>
+      <Property Name="Size">193, 20</Property>
+      <Property Name="Location">441, 399</Property>
+      <Property Name="DropDownWidth">120</Property>
+      <Property Name="BackColor">Window</Property>
+      <Property Name="ForeColor">WindowText</Property>
+      <Property Name="TextBackColor">White</Property>
+      <Property Name="DisplayLabel">Left</Property>
+      <Property Name="DescriptionText">BG24 RMS:</Property>
+      <Property Name="DescriptionSize">90, 22</Property>
+      <Property Name="SymbolConfiguration">5;2;BCAN;BCAN;BLE_ASRNM;BLE_RMS;1;CANFD1-LSW;;-1;;;</Property>
+      <Property Name="TabIndex">26</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.LEDControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="LEDControl6" ControlName="LED Control">
+      <Property Name="Name">LEDControl6</Property>
+      <Property Name="Size">20, 20</Property>
+      <Property Name="Location">441, 424</Property>
+      <Property Name="UsedLEDColorOn">Green</Property>
+      <Property Name="UsedLEDColorOff">Red</Property>
+      <Property Name="SymbolConfiguration">5;16;nm;;;bg24Awake;1;;;-1;;;</Property>
+      <Property Name="TabIndex">27</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.StaticTextControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="StaticTextControl15" Children="Controls" ControlName="Static Text">
+      <Property Name="Name">StaticTextControl15</Property>
+      <Property Name="Size">120, 13</Property>
+      <Property Name="Location">466, 426</Property>
+      <Property Name="Text">BG24已唤醒(0x424)</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.StaticTextControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="StaticTextControl17" Children="Controls" ControlName="Static Text">
+      <Property Name="Name">StaticTextControl17</Property>
+      <Property Name="Size">200, 16</Property>
+      <Property Name="Location">10, 450</Property>
+      <Property Name="Text">=== BG24 NM 0x424 详情 (直接绑 DBC 信号) ===</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.TextBoxControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="TextBoxControl17" Children="Controls" ControlName="Input/Output Box 9">
+      <Property Name="Name">TextBoxControl17</Property>
+      <Property Name="Size">140, 21</Property>
+      <Property Name="Location">10, 472</Property>
+      <Property Name="AlarmUpperTextColor">WindowText</Property>
+      <Property Name="ValueDecimalPlaces">0</Property>
+      <Property Name="AlarmLowerBkgColor">Salmon</Property>
+      <Property Name="ValueDisplay">Double</Property>
+      <Property Name="AlarmUpperBkgColor">IndianRed</Property>
+      <Property Name="AlarmLowerTextColor">WindowText</Property>
+      <Property Name="AlarmGeneralSettings">1;0;0;100</Property>
+      <Property Name="DisplayLabel">Left</Property>
+      <Property Name="DescriptionText">源节点ID:</Property>
+      <Property Name="DescriptionSize">90, 23</Property>
+      <Property Name="SymbolConfiguration">5;2;BCAN;BCAN;BLE_ASRNM;BLE_SrcNdID;1;CANFD1-LSW;;-1;;;</Property>
+      <Property Name="TabIndex">40</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.ComboBoxControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="ComboBoxControl15" Children="Controls" ControlName="Combo Box 5">
+      <Property Name="Name">ComboBoxControl15</Property>
+      <Property Name="Size">140, 20</Property>
+      <Property Name="Location">10, 499</Property>
+      <Property Name="DropDownWidth">120</Property>
+      <Property Name="BackColor">Window</Property>
+      <Property Name="ForeColor">WindowText</Property>
+      <Property Name="TextBackColor">White</Property>
+      <Property Name="DisplayLabel">Left</Property>
+      <Property Name="DescriptionText">重复报文请求:</Property>
+      <Property Name="DescriptionSize">90, 22</Property>
+      <Property Name="SymbolConfiguration">5;2;BCAN;BCAN;BLE_ASRNM;BLE_CBVRMR;1;CANFD1-LSW;;-1;;;</Property>
+      <Property Name="TabIndex">41</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.ComboBoxControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="ComboBoxControl16" Children="Controls" ControlName="Combo Box 6">
+      <Property Name="Name">ComboBoxControl16</Property>
+      <Property Name="Size">140, 20</Property>
+      <Property Name="Location">175, 499</Property>
+      <Property Name="DropDownWidth">120</Property>
+      <Property Name="BackColor">Window</Property>
+      <Property Name="ForeColor">WindowText</Property>
+      <Property Name="TextBackColor">White</Property>
+      <Property Name="DisplayLabel">Left</Property>
+      <Property Name="DescriptionText">协同睡眠:</Property>
+      <Property Name="DescriptionSize">90, 22</Property>
+      <Property Name="SymbolConfiguration">5;2;BCAN;BCAN;BLE_ASRNM;BLE_CBVCS;1;CANFD1-LSW;;-1;;;</Property>
+      <Property Name="TabIndex">42</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.ComboBoxControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="ComboBoxControl17" Children="Controls" ControlName="Combo Box 7">
+      <Property Name="Name">ComboBoxControl17</Property>
+      <Property Name="Size">140, 20</Property>
+      <Property Name="Location">340, 499</Property>
+      <Property Name="DropDownWidth">120</Property>
+      <Property Name="BackColor">Window</Property>
+      <Property Name="ForeColor">WindowText</Property>
+      <Property Name="TextBackColor">White</Property>
+      <Property Name="DisplayLabel">Left</Property>
+      <Property Name="DescriptionText">主动唤醒位:</Property>
+      <Property Name="DescriptionSize">90, 22</Property>
+      <Property Name="SymbolConfiguration">5;2;BCAN;BCAN;BLE_ASRNM;BLE_CBVAWB;1;CANFD1-LSW;;-1;;;</Property>
+      <Property Name="TabIndex">43</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.TextBoxControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="TextBoxControl18" Children="Controls" ControlName="Input/Output Box 10">
+      <Property Name="Name">TextBoxControl18</Property>
+      <Property Name="Size">140, 21</Property>
+      <Property Name="Location">175, 472</Property>
+      <Property Name="AlarmUpperTextColor">WindowText</Property>
+      <Property Name="ValueDecimalPlaces">0</Property>
+      <Property Name="AlarmLowerBkgColor">Salmon</Property>
+      <Property Name="ValueDisplay">Double</Property>
+      <Property Name="AlarmUpperBkgColor">IndianRed</Property>
+      <Property Name="AlarmLowerTextColor">WindowText</Property>
+      <Property Name="AlarmGeneralSettings">1;0;0;100</Property>
+      <Property Name="DisplayLabel">Left</Property>
+      <Property Name="DescriptionText">唤醒原因:</Property>
+      <Property Name="DescriptionSize">90, 23</Property>
+      <Property Name="SymbolConfiguration">5;2;BCAN;BCAN;BLE_ASRNM;BLE_WR;1;CANFD1-LSW;;-1;;;</Property>
+      <Property Name="TabIndex">44</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.StaticTextControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="StaticTextControl16" Children="Controls" ControlName="Static Text">
+      <Property Name="Name">StaticTextControl16</Property>
+      <Property Name="Size">400, 16</Property>
+      <Property Name="Location">10, 414</Property>
+      <Property Name="Text">快捷键: W=唤醒 S=休眠 B=模拟BG24发0x424 C=CRC自检  (IL发0x217/0x282)</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.StaticTextControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="StaticTextControl18" Children="Controls" ControlName="Static Text">
+      <Property Name="Name">StaticTextControl18</Property>
+      <Property Name="Size">260, 16</Property>
+      <Property Name="Location">10, 526</Property>
+      <Property Name="Text">=== VIU NM 0x421 位状态 (直接绑 DBC 信号) ===</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.ComboBoxControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="ComboBoxControl18" Children="Controls" ControlName="Combo Box 8">
+      <Property Name="Name">ComboBoxControl18</Property>
+      <Property Name="Size">140, 20</Property>
+      <Property Name="Location">10, 549</Property>
+      <Property Name="DropDownWidth">120</Property>
+      <Property Name="BackColor">Window</Property>
+      <Property Name="ForeColor">WindowText</Property>
+      <Property Name="TextBackColor">White</Property>
+      <Property Name="DisplayLabel">Left</Property>
+      <Property Name="DescriptionText">主动唤醒位:</Property>
+      <Property Name="DescriptionSize">90, 22</Property>
+      <Property Name="SymbolConfiguration">5;2;BCAN;BCAN;BCM_ASRNM;BCM_CBVAWB;1;CANFD1-LSW;;-1;;;</Property>
+      <Property Name="TabIndex">45</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.ComboBoxControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="ComboBoxControl19" Children="Controls" ControlName="Combo Box 9">
+      <Property Name="Name">ComboBoxControl19</Property>
+      <Property Name="Size">140, 20</Property>
+      <Property Name="Location">175, 549</Property>
+      <Property Name="DropDownWidth">120</Property>
+      <Property Name="BackColor">Window</Property>
+      <Property Name="ForeColor">WindowText</Property>
+      <Property Name="TextBackColor">White</Property>
+      <Property Name="DisplayLabel">Left</Property>
+      <Property Name="DescriptionText">协同睡眠:</Property>
+      <Property Name="DescriptionSize">90, 22</Property>
+      <Property Name="SymbolConfiguration">5;2;BCAN;BCAN;BCM_ASRNM;BCM_CBVCS;1;CANFD1-LSW;;-1;;;</Property>
+      <Property Name="TabIndex">46</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.ComboBoxControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="ComboBoxControl20" Children="Controls" ControlName="Combo Box 10">
+      <Property Name="Name">ComboBoxControl20</Property>
+      <Property Name="Size">140, 20</Property>
+      <Property Name="Location">340, 549</Property>
+      <Property Name="DropDownWidth">120</Property>
+      <Property Name="BackColor">Window</Property>
+      <Property Name="ForeColor">WindowText</Property>
+      <Property Name="TextBackColor">White</Property>
+      <Property Name="DisplayLabel">Left</Property>
+      <Property Name="DescriptionText">重复报文请求:</Property>
+      <Property Name="DescriptionSize">90, 22</Property>
+      <Property Name="SymbolConfiguration">5;2;BCAN;BCAN;BCM_ASRNM;BCM_CBVRMR;1;CANFD1-LSW;;-1;;;</Property>
+      <Property Name="TabIndex">47</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.ComboBoxControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="ComboBoxControl21" Children="Controls" ControlName="Combo Box 11">
+      <Property Name="Name">ComboBoxControl21</Property>
+      <Property Name="Size">140, 20</Property>
+      <Property Name="Location">10, 574</Property>
+      <Property Name="DropDownWidth">120</Property>
+      <Property Name="BackColor">Window</Property>
+      <Property Name="ForeColor">WindowText</Property>
+      <Property Name="TextBackColor">White</Property>
+      <Property Name="DisplayLabel">Left</Property>
+      <Property Name="DescriptionText">重复状态RMS:</Property>
+      <Property Name="DescriptionSize">90, 22</Property>
+      <Property Name="SymbolConfiguration">5;2;BCAN;BCAN;BCM_ASRNM;BCM_RMS;1;CANFD1-LSW;;-1;;;</Property>
+      <Property Name="TabIndex">48</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.TextBoxControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="TextBoxControl19" Children="Controls" ControlName="Input/Output Box 11">
+      <Property Name="Name">TextBoxControl19</Property>
+      <Property Name="Size">140, 21</Property>
+      <Property Name="Location">175, 574</Property>
+      <Property Name="AlarmUpperTextColor">WindowText</Property>
+      <Property Name="ValueDecimalPlaces">0</Property>
+      <Property Name="AlarmLowerBkgColor">Salmon</Property>
+      <Property Name="ValueDisplay">Double</Property>
+      <Property Name="AlarmUpperBkgColor">IndianRed</Property>
+      <Property Name="AlarmLowerTextColor">WindowText</Property>
+      <Property Name="AlarmGeneralSettings">1;0;0;100</Property>
+      <Property Name="DisplayLabel">Left</Property>
+      <Property Name="DescriptionText">唤醒原因:</Property>
+      <Property Name="DescriptionSize">90, 23</Property>
+      <Property Name="SymbolConfiguration">5;2;BCAN;BCAN;BCM_ASRNM;BCM_WR;1;CANFD1-LSW;;-1;;;</Property>
+      <Property Name="TabIndex">49</Property>
+    </Object>
+    <Object Type="Vector.CANalyzer.Panels.Design.TextBoxControl, Vector.CANalyzer.Panels.CommonControls, Version=12.0.75.0, Culture=neutral, PublicKeyToken=null" Name="TextBoxControl20" Children="Controls" ControlName="Input/Output Box 12">
+      <Property Name="Name">TextBoxControl20</Property>
+      <Property Name="Size">140, 21</Property>
+      <Property Name="Location">340, 574</Property>
+      <Property Name="AlarmUpperTextColor">WindowText</Property>
+      <Property Name="ValueDecimalPlaces">0</Property>
+      <Property Name="AlarmLowerBkgColor">Salmon</Property>
+      <Property Name="ValueDisplay">Double</Property>
+      <Property Name="AlarmUpperBkgColor">IndianRed</Property>
+      <Property Name="AlarmLowerTextColor">WindowText</Property>
+      <Property Name="AlarmGeneralSettings">1;0;0;100</Property>
+      <Property Name="DisplayLabel">Left</Property>
+      <Property Name="DescriptionText">源节点ID:</Property>
+      <Property Name="DescriptionSize">90, 23</Property>
+      <Property Name="SymbolConfiguration">5;2;BCAN;BCAN;BCM_ASRNM;BCM_SrcNdID;1;CANFD1-LSW;;-1;;;</Property>
+      <Property Name="TabIndex">50</Property>
+    </Object>
+    <Property Name="Name">Panel</Property>
+    <Property Name="Size">760, 610</Property>
+    <Property Name="BackColor">White</Property>
+  </Object>
+</Panel>

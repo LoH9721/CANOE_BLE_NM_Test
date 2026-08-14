@@ -1,0 +1,256 @@
+VERSION ""
+
+
+NS_ : 
+	NS_DESC_
+	CM_
+	BA_DEF_
+	BA_
+	VAL_
+	CAT_DEF_
+	CAT_
+	FILTER
+	BA_DEF_DEF_
+	EV_DATA_
+	ENVVAR_DATA_
+	SGTYPE_
+	SGTYPE_VAL_
+	BA_DEF_SGTYPE_
+	BA_SGTYPE_
+	SIG_TYPE_REF_
+	VAL_TABLE_
+	SIG_GROUP_
+	SIG_VALTYPE_
+	SIGTYPE_VALTYPE_
+	BO_TX_BU_
+	BA_DEF_REL_
+	BA_REL_
+	BA_DEF_DEF_REL_
+	BU_SG_REL_
+	BU_EV_REL_
+	BU_BO_REL_
+	SG_MUL_VAL_
+
+BS_:
+
+BU_: GW VIU_B BLE BCM
+VAL_TABLE_ RESET_KeyData 1 "reset" 0 "none" ;
+VAL_TABLE_ PAIR_CMD 1 "配对" 0 "NONE" ;
+VAL_TABLE_ engine_state 3 "Crank" 2 "IGN" 0 "off" 1 "ACC" ;
+VAL_TABLE_ Anti_theft_state 3 "Reserve" 2 "Anti-theft" 0 "noWarning" 1 "Warning" ;
+VAL_TABLE_ door_state 0 "close" 1 "open" ;
+VAL_TABLE_ ble_pe 0 "none" 1 "靠近解锁" 2 "远离闭锁" ;
+VAL_TABLE_ ble_posint 0 "未知" 1 "车内" 2 "车外解锁区" 3 "车外闭锁区" 4 "车外无效区" ;
+VAL_TABLE_ onOff 0 "关" 1 "开/运行" ;
+VAL_TABLE_ ble_connect 0 "断开" 1 "连接" ;
+VAL_TABLE_ ble_cmd 0 "无" 1 "解锁" 2 "闭锁" 3 "寻车" ;
+
+
+BO_ 1562 VIU_B_VINInfo: 8 VIU_B
+ SG_ VIU_VINInfoNmb : 7|8@0+ (1,0) [0|255] ""  BLE,BCM
+ SG_ VIU_VINData1 : 15|8@0+ (1,0) [0|255] ""  BLE,BCM
+ SG_ VIU_VINData2 : 23|8@0+ (1,0) [0|255] ""  BLE,BCM
+ SG_ VIU_VINData3 : 31|8@0+ (1,0) [0|255] ""  BLE,BCM
+ SG_ VIU_VINData4 : 39|8@0+ (1,0) [0|255] ""  BLE,BCM
+ SG_ VIU_VINData5 : 47|8@0+ (1,0) [0|255] ""  BLE,BCM
+ SG_ VIU_VINData6 : 55|8@0+ (1,0) [0|255] ""  BLE,BCM
+ SG_ VIU_VINData7 : 63|8@0+ (1,0) [0|255] ""  BLE,BCM
+
+BO_ 535 VIU_B_VIUCrlInfo2: 8 VIU_B
+ SG_ VIU_EvpPressVolt : 7|8@0+ (1,0) [0|100] "Kpa" Vector__XXX
+ SG_ VIU_EvpRelaySts : 8|1@0+ (1,0) [0|1] "" Vector__XXX
+ SG_ VIU_FuelLeftRange : 28|12@0+ (1,0) [0|1000] "Km"  BLE,BCM
+ SG_ VIU_ElcLeftRange : 32|12@0+ (1,0) [0|1000] "Km"  BLE,BCM
+ SG_ VIU_VehLeftRange : 52|12@0+ (1,0) [0|1000] "Km"  BLE,BCM
+
+BO_ 642 VIU_BCMStsInf1: 8 VIU_B
+ SG_ VIU_B_BCMPowerSt : 2|3@0+ (1,0) [0|7] "" Vector__XXX
+ SG_ VIU_BCMPositionLightSt : 4|1@0+ (1,0) [0|1] "" Vector__XXX
+ SG_ VIU_BCMDriverDoorLockSt : 6|1@0+ (1,0) [0|1] "" Vector__XXX
+ SG_ VIU_BCMEcyLightSwhSts : 7|1@0+ (1,0) [0|1] "" Vector__XXX
+ SG_ VIU_BCMFLDoorSt : 8|1@0+ (1,0) [0|1] "" Vector__XXX
+ SG_ VIU_BCMFRDoorSt : 9|1@0+ (1,0) [0|1] "" Vector__XXX
+ SG_ VIU_BCMRLDoorSt : 10|1@0+ (1,0) [0|1] "" Vector__XXX
+ SG_ VIU_BCMRRDoorSt : 11|1@0+ (1,0) [0|1] "" Vector__XXX
+ SG_ VIU_BCMBackDoorSt : 12|1@0+ (1,0) [0|1] "" Vector__XXX
+ SG_ VIU_BCMLowBeamSt : 14|1@0+ (1,0) [0|1] "" Vector__XXX
+ SG_ VIU_BCMHighBeamSt : 15|1@0+ (1,0) [0|1] "" Vector__XXX
+ SG_ VIU_BCMFLWindowPosition : 22|7@0+ (1,0) [0|100] "%" Vector__XXX
+ SG_ VIU_BCMFRWindowPosition : 30|7@0+ (1,0) [0|100] "%" Vector__XXX
+ SG_ VIU_BCMftFogLamptState : 32|1@0+ (1,0) [0|1] "" Vector__XXX
+ SG_ VIU_BCMRrFoglamptState : 33|1@0+ (1,0) [0|1] "" Vector__XXX
+ SG_ VIU_BCMLeftLightSt : 34|1@0+ (1,0) [0|1] "" Vector__XXX
+ SG_ VIU_BCMRightLightSt : 35|1@0+ (1,0) [0|1] "" Vector__XXX
+ SG_ VIU_BCMBrkLightSts : 36|1@0+ (1,0) [0|1] "" Vector__XXX
+ SG_ VIU_BCMDayRunlghtSts : 38|1@0+ (1,0) [0|1] "" Vector__XXX
+ SG_ VIU_BCMCabinLightSts : 39|1@0+ (1,0) [0|1] "" Vector__XXX
+ SG_ VIU_BCMAutoLghtSwh : 40|1@0+ (1,0) [0|1] "" Vector__XXX
+ SG_ VIU_BCMAutoLghtSts : 41|1@0+ (1,0) [0|1] "" Vector__XXX
+ SG_ VIU_BCMRGearLghtSts : 42|1@0+ (1,0) [0|1] "" Vector__XXX
+ SG_ BCM_AntitheftStatus : 44|2@0+ (1,0) [0|3] "" Vector__XXX
+ SG_ VIU_282RC : 51|4@0+ (1,0) [0|15] "" Vector__XXX
+ SG_ VIU_282CRC : 63|8@0+ (1,0) [0|255] "" Vector__XXX
+
+BO_ 702 BLE_KEY_INFO: 8 BLE
+ SG_ BLE_PhoneConnect : 0|1@0+ (1,0) [0|1] "" Vector__XXX
+ SG_ BLE_PhoneAutoCmdEnable : 1|1@0+ (1,0) [0|1] "" Vector__XXX
+ SG_ BLE_KeyConnect : 2|1@0+ (1,0) [0|1] "" Vector__XXX
+ SG_ BLE_KeyAutoCmdEnable : 3|1@0+ (1,0) [0|1] "" Vector__XXX
+ SG_ BLE_PhoneCmd : 9|2@0+ (1,0) [0|3] "" Vector__XXX
+ SG_ BLE_PhoneAutoLockCmd : 11|2@0+ (1,0) [0|2] "" Vector__XXX
+ SG_ BLE_PhonePos : 14|3@0+ (1,0) [0|4] "" Vector__XXX
+ SG_ BLE_KeyCmd : 17|2@0+ (1,0) [0|3] "" Vector__XXX
+ SG_ BLE_KeyAutoLockCmd : 19|2@0+ (1,0) [0|2] "" Vector__XXX
+ SG_ BLE_KeyPos : 22|3@0+ (1,0) [0|4] "" Vector__XXX
+ SG_ BLE_PhoneRSSI : 31|8@0- (1,0) [-128|127] "" Vector__XXX
+ SG_ BLE_PhoneDis : 39|8@0+ (1,0) [0|254] "" Vector__XXX
+ SG_ BLE_PhoneStateCode : 47|8@0+ (1,0) [0|255] "" Vector__XXX
+ SG_ BLE_PhoneErrCode : 55|4@0+ (1,0) [0|15] ""  VIU_B
+ SG_ BLE_2BE_Counter : 51|4@0+ (1,0) [0|15] ""  VIU_B
+ SG_ BLE_2BE_CRC : 63|8@0+ (1,0) [0|255] "" Vector__XXX
+
+BO_ 1057 BCM_ASRNM: 8 BCM
+ SG_ BCM_SrcNdID : 7|8@0+ (1,0) [0|255] ""  GW,VIU_B,BLE
+ SG_ BCM_CBVRMR : 8|1@0+ (1,0) [0|1] ""  GW,VIU_B,BLE
+ SG_ BCM_CBVCS : 11|1@0+ (1,0) [0|1] ""  GW,VIU_B,BLE
+ SG_ BCM_CBVAWB : 12|1@0+ (1,0) [0|1] ""  GW,VIU_B,BLE
+ SG_ BCM_RMS : 16|1@0+ (1,0) [0|1] ""  GW,VIU_B,BLE
+ SG_ BCM_WR : 31|8@0+ (1,0) [0|255] ""  GW,VIU_B,BLE
+
+BO_ 1060 BLE_ASRNM: 8 BLE
+ SG_ BLE_SrcNdID : 7|8@0+ (1,0) [0|255] "" Vector__XXX
+ SG_ BLE_CBVRMR : 8|1@0+ (1,0) [0|1] "" Vector__XXX
+ SG_ BLE_CBVCS : 11|1@0+ (1,0) [0|1] "" Vector__XXX
+ SG_ BLE_CBVAWB : 12|1@0+ (1,0) [0|1] "" Vector__XXX
+ SG_ BLE_RMS : 16|1@0+ (1,0) [0|1] "" Vector__XXX
+ SG_ BLE_WR : 31|8@0+ (1,0) [0|255] "" Vector__XXX
+
+BO_ 1758 BLE_TEST_INFO: 8 GW
+ SG_ Diag_PhonePair : 0|1@0+ (1,0) [0|1] "" Vector__XXX
+ SG_ Diag_KeyPair : 1|1@0+ (1,0) [0|1] "" Vector__XXX
+ SG_ Diag_KeyDataReset : 2|1@0+ (1,0) [0|1] "" Vector__XXX
+
+
+
+CM_ BO_ 1562 "VIN信息分帧报文 (VIU_B_VINInfo, 0x61A, 1000ms)";
+CM_ SG_ 1562 VIU_VINInfoNmb "VIN序号 0/1/2";
+CM_ SG_ 642 VIU_B_BCMPowerSt "PowerState 钥匙电源状态";
+CM_ SG_ 642 BCM_AntitheftStatus "车身防盗状态";
+CM_ SG_ 702 BLE_PhoneCmd "手机指令";
+CM_ SG_ 702 BLE_PhonePos "手机位置";
+CM_ SG_ 702 BLE_KeyCmd "钥匙指令";
+CM_ SG_ 702 BLE_KeyPos "钥匙位置";
+CM_ BO_ 1057 "BCM网络管理报文 AUTOSAR NM (CANoe模拟BCM发送)";
+CM_ SG_ 1060 BLE_SrcNdID "Source Node ID";
+CM_ SG_ 1060 BLE_CBVAWB "Active Wakeup Bit";
+BA_DEF_  "DBName" STRING ;
+BA_DEF_  "BusType" STRING ;
+BA_DEF_ BU_  "NodeLayerModules" STRING ;
+BA_DEF_ BO_  "GenMsgStartDelayTime" INT 0 65535;
+BA_DEF_ SG_  "GenSigInvalidValue" FLOAT 0 2147483647;
+BA_DEF_ SG_  "GenSigInactiveValue" INT 0 2147483647;
+BA_DEF_ BO_  "GenMsgILSupport" ENUM  "No","Yes";
+BA_DEF_ BO_  "GenMsgCycleTimeFast" INT 0 65535;
+BA_DEF_ BO_  "GenMsgCycleTime" INT 0 65535;
+BA_DEF_ BO_  "GenMsgDelayTime" INT 0 65535;
+BA_DEF_ BO_  "GenMsgNrOfRepetition" INT 0 255;
+BA_DEF_ BO_  "GenMsgSendType" ENUM  "Cyclic","NotUsed","NotUsed","NotUsed","NotUsed","NotUsed","NotUsed","IfActive","NoMsgSendType","NotUsed","vector_leerstring";
+BA_DEF_ BO_  "DiagMessage" ENUM  "No","Yes";
+BA_DEF_ SG_  "GenSigSendType" ENUM  "Cyclic","OnWrite","OnWriteWithRepetition","OnChange","OnChangeWithRepetition","IfActive","IfActiveWithRepetition","NoSigSendType","NotUsed","NotUsed","NotUsed","NotUsed","NotUsed";
+BA_DEF_ SG_  "GenSigStartValue" FLOAT 0 2147483647;
+BA_DEF_ BO_  "NmMessage" ENUM  "No","Yes";
+BA_DEF_ BU_  "NmNode" ENUM  "No","Yes";
+BA_DEF_  "NmMessageCount" INT 16 256;
+BA_DEF_  "NmBaseAddress" HEX 0 536870911;
+BA_DEF_  "NmType" STRING ;
+BA_DEF_DEF_  "DBName" "IA==";
+BA_DEF_DEF_  "BusType" "";
+BA_DEF_DEF_  "NodeLayerModules" "CANoeILNLVector.dll";
+BA_DEF_DEF_  "GenMsgStartDelayTime" 0;
+BA_DEF_DEF_  "GenSigInvalidValue" 0;
+BA_DEF_DEF_  "GenSigInactiveValue" 0;
+BA_DEF_DEF_  "GenMsgILSupport" "Yes";
+BA_DEF_DEF_  "GenMsgCycleTimeFast" 0;
+BA_DEF_DEF_  "GenMsgCycleTime" 0;
+BA_DEF_DEF_  "GenMsgDelayTime" 0;
+BA_DEF_DEF_  "GenMsgNrOfRepetition" 0;
+BA_DEF_DEF_  "GenMsgSendType" "NoMsgSendType";
+BA_DEF_DEF_  "DiagMessage" "No";
+BA_DEF_DEF_  "GenSigSendType" "Cyclic";
+BA_DEF_DEF_  "GenSigStartValue" 0;
+BA_DEF_DEF_  "NmMessage" "No";
+BA_DEF_DEF_  "NmNode" "No";
+BA_DEF_DEF_  "NmMessageCount" 128;
+BA_DEF_DEF_  "NmBaseAddress" 1024;
+BA_DEF_DEF_  "NmType" "";
+BA_ "BusType" "CAN";
+BA_ "NmType" "Vector";
+BA_ "DBName" "BCAN";
+BA_ "GenMsgILSupport" BO_ 1562 0;
+BA_ "GenMsgSendType" BO_ 1562 0;
+BA_ "GenMsgCycleTime" BO_ 1562 1000;
+BA_ "GenMsgSendType" BO_ 535 0;
+BA_ "GenMsgCycleTime" BO_ 535 100;
+BA_ "GenMsgSendType" BO_ 642 0;
+BA_ "GenMsgCycleTime" BO_ 642 100;
+BA_ "GenMsgSendType" BO_ 702 0;
+BA_ "GenMsgCycleTime" BO_ 702 100;
+BA_ "NmMessage" BO_ 1057 1;
+BA_ "GenMsgCycleTime" BO_ 1057 500;
+BA_ "GenMsgSendType" BO_ 1057 0;
+BA_ "GenMsgSendType" BO_ 1060 0;
+BA_ "GenMsgCycleTime" BO_ 1060 500;
+BA_ "NmMessage" BO_ 1060 1;
+BA_ "GenMsgSendType" BO_ 1758 0;
+BA_ "GenMsgCycleTime" BO_ 1758 100;
+BA_ "GenSigInvalidValue" SG_ 642 VIU_BCMFLWindowPosition 127;
+BA_ "GenSigInvalidValue" SG_ 642 VIU_BCMFRWindowPosition 127;
+BA_ "GenSigInvalidValue" SG_ 702 BLE_PhoneDis 255;
+VAL_ 1562 VIU_VINInfoNmb 0 "seq0" 1 "seq1" 2 "seq2" ;
+VAL_ 642 VIU_B_BCMPowerSt 0 "Off" 1 "ACC" 2 "IGN" 3 "Crank" ;
+VAL_ 642 VIU_BCMPositionLightSt 0 "OFF" 1 "On" ;
+VAL_ 642 VIU_BCMDriverDoorLockSt 0 "Lock" 1 "Unlock" ;
+VAL_ 642 VIU_BCMEcyLightSwhSts 0 "NotActive" 1 "Active" ;
+VAL_ 642 VIU_BCMFLDoorSt 0 "close" 1 "open" ;
+VAL_ 642 VIU_BCMFRDoorSt 0 "close" 1 "open" ;
+VAL_ 642 VIU_BCMRLDoorSt 0 "close" 1 "open" ;
+VAL_ 642 VIU_BCMRRDoorSt 0 "close" 1 "open" ;
+VAL_ 642 VIU_BCMBackDoorSt 0 "close" 1 "open" ;
+VAL_ 642 VIU_BCMLowBeamSt 0 "OFF" 1 "On" ;
+VAL_ 642 VIU_BCMHighBeamSt 0 "OFF" 1 "On" ;
+VAL_ 642 VIU_BCMFLWindowPosition 127 "Invalid" ;
+VAL_ 642 VIU_BCMFRWindowPosition 127 "Invalid" ;
+VAL_ 642 VIU_BCMftFogLamptState 0 "OFF" 1 "On" ;
+VAL_ 642 VIU_BCMRrFoglamptState 0 "OFF" 1 "On" ;
+VAL_ 642 VIU_BCMLeftLightSt 0 "OFF" 1 "On" ;
+VAL_ 642 VIU_BCMRightLightSt 0 "OFF" 1 "On" ;
+VAL_ 642 VIU_BCMBrkLightSts 0 "OFF" 1 "On" ;
+VAL_ 642 VIU_BCMDayRunlghtSts 0 "OFF" 1 "On" ;
+VAL_ 642 VIU_BCMCabinLightSts 0 "OFF" 1 "On" ;
+VAL_ 642 VIU_BCMAutoLghtSwh 0 "OFF" 1 "On" ;
+VAL_ 642 VIU_BCMAutoLghtSts 0 "OFF" 1 "On" ;
+VAL_ 642 VIU_BCMRGearLghtSts 0 "OFF" 1 "On" ;
+VAL_ 642 BCM_AntitheftStatus 3 "Reserve" 2 "Anti-theft" 0 "noWarning" 1 "Warning" ;
+VAL_ 702 BLE_PhoneConnect 0 "断开" 1 "连接" ;
+VAL_ 702 BLE_PhoneAutoCmdEnable 0 "close" 1 "open" ;
+VAL_ 702 BLE_KeyConnect 0 "断开" 1 "连接" ;
+VAL_ 702 BLE_KeyAutoCmdEnable 0 "close" 1 "open" ;
+VAL_ 702 BLE_PhoneCmd 0 "无" 1 "解锁" 2 "闭锁" 3 "寻车" ;
+VAL_ 702 BLE_PhoneAutoLockCmd 0 "none" 1 "远离解锁" 2 "靠近闭锁" ;
+VAL_ 702 BLE_PhonePos 0 "未知" 1 "车内" 2 "车外解锁区" 3 "车外闭锁区" 4 "车外无效区" ;
+VAL_ 702 BLE_KeyCmd 0 "无" 1 "解锁" 2 "闭锁" 3 "寻车" ;
+VAL_ 702 BLE_KeyAutoLockCmd 0 "none" 1 "远离解锁" 2 "靠近闭锁" ;
+VAL_ 702 BLE_KeyPos 0 "未知" 1 "车内" 2 "车外解锁区" 3 "车外闭锁区" 4 "车外无效区" ;
+VAL_ 702 BLE_PhoneDis 255 "Invalid" ;
+VAL_ 1057 BCM_CBVRMR 0 "NoRequest" 1 "Request" ;
+VAL_ 1057 BCM_CBVCS 0 "NoRequest" 1 "Request" ;
+VAL_ 1057 BCM_CBVAWB 0 "PassiveWakeup" 1 "ActiveWakeup" ;
+VAL_ 1057 BCM_RMS 0 "Not in RMS" 1 "In RMS" ;
+VAL_ 1060 BLE_CBVRMR 0 "NoRequest" 1 "Request" ;
+VAL_ 1060 BLE_CBVCS 0 "NoRequest" 1 "Request" ;
+VAL_ 1060 BLE_CBVAWB 0 "PassiveWakeup" 1 "ActiveWakeup" ;
+VAL_ 1060 BLE_RMS 0 "Not in RMS" 1 "In RMS" ;
+VAL_ 1758 Diag_PhonePair 1 "配对" 0 "NONE" ;
+VAL_ 1758 Diag_KeyPair 1 "配对" 0 "NONE" ;
+VAL_ 1758 Diag_KeyDataReset 1 "reset" 0 "none" ;
+

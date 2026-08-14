@@ -1,0 +1,21 @@
+# CANoe compiled files
+*.cbf
+
+# Backup files
+*.bak
+
+# CAN trace / logging files
+*.blf
+*.asc
+*.log
+
+# Temporary files
+*.tmp
+*~
+
+# Windows temporary files
+Thumbs.db
+Desktop.ini
+
+# Generated test reports
+07.Report/

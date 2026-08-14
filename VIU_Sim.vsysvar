@@ -1,0 +1,60 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<systemvariables version="4">
+  <namespace name="" comment="" interface="">
+    <namespace name="viu_tx" comment="VIU发送(CAPL用): VIN码" interface="">
+      <variable anlyzLocal="2" readOnly="false" valueSequence="false" unit="" name="vinCode" comment="VIN码 17字节ASCII (CAPL读后发0x61A)" bitcount="0" isSigned="false" encoding="65001" type="string" startValue="LSVAU2A38N2100001" />
+      <variable anlyzLocal="2" readOnly="false" valueSequence="false" unit="" name="vin_en" comment="VIN发送切换命令，置1后切换0x61A发送状态" bitcount="32" isSigned="false" encoding="65001" type="int" startValue="0" minValue="0" minValuePhys="0" maxValue="1" maxValuePhys="1" />
+    </namespace>
+    <namespace name="bg24_rx" comment="BG24接收状态(CAPL校验CRC用)" interface="">
+      <variable anlyzLocal="2" readOnly="false" valueSequence="false" unit="" name="crcOk" comment="0x2BE CRC校验 0=失败 1=通过" bitcount="32" isSigned="false" encoding="65001" type="int" startValue="0" minValue="0" minValuePhys="0" maxValue="1" maxValuePhys="1">
+        <valuetable name="Custom" definesMinMax="true">
+          <valuetableentry value="0" lowerBound="0" upperBound="0" description="Fail" displayString="Fail" />
+          <valuetableentry value="1" lowerBound="1" upperBound="1" description="OK" displayString="OK" />
+        </valuetable>
+      </variable>
+      <variable anlyzLocal="2" readOnly="false" valueSequence="false" unit="" name="crcError" comment="0x2BE CRC错误累计计数" bitcount="32" isSigned="false" encoding="65001" type="int" startValue="0" minValue="0" minValuePhys="0" maxValue="100000" maxValuePhys="100000" />
+    </namespace>
+    <namespace name="nm" comment="网络管理控制" interface="">
+      <variable anlyzLocal="2" readOnly="false" valueSequence="false" unit="" name="nmTestMode" comment="NM工作模式 0=普通联调模式 1=BLE NM测试模式" bitcount="32" isSigned="false" encoding="65001" type="int" startValue="0" minValue="0" minValuePhys="0" maxValue="1" maxValuePhys="1">
+        <valuetable name="Custom" definesMinMax="true">
+          <valuetableentry value="0" lowerBound="0" upperBound="0" description="Normal Mode" displayString="Normal Mode" />
+          <valuetableentry value="1" lowerBound="1" upperBound="1" description="NM Test Mode" displayString="NM Test Mode" />
+        </valuetable>
+      </variable>
+      <variable anlyzLocal="2" readOnly="false" valueSequence="false" unit="" name="peerNmEnable" comment="Test Mode周期发送0x421 0=停止 1=发送" bitcount="32" isSigned="false" encoding="65001" type="int" startValue="0" minValue="0" minValuePhys="0" maxValue="1" maxValuePhys="1">
+        <valuetable name="Custom" definesMinMax="true">
+          <valuetableentry value="0" lowerBound="0" upperBound="0" description="Stop" displayString="Stop" />
+          <valuetableentry value="1" lowerBound="1" upperBound="1" description="Active" displayString="Active" />
+        </valuetable>
+      </variable>
+      <variable anlyzLocal="2" readOnly="false" valueSequence="false" unit="ms" name="peerNmCycleMs" comment="Test Mode周期发送0x421的周期" bitcount="32" isSigned="false" encoding="65001" type="int" startValue="500" minValue="1" minValuePhys="1" maxValue="60000" maxValuePhys="60000" />
+      <variable anlyzLocal="2" readOnly="false" valueSequence="false" unit="" name="peerSendOnceCmd" comment="Test Mode单次发送一帧0x421，执行后自动清零" bitcount="32" isSigned="false" encoding="65001" type="int" startValue="0" minValue="0" minValuePhys="0" maxValue="1" maxValuePhys="1" />
+      <variable anlyzLocal="2" readOnly="false" valueSequence="false" unit="" name="peerRmr" comment="Test Mode发送0x421的RMR值" bitcount="32" isSigned="false" encoding="65001" type="int" startValue="0" minValue="0" minValuePhys="0" maxValue="1" maxValuePhys="1" />
+      <variable anlyzLocal="2" readOnly="false" valueSequence="false" unit="" name="peerAwb" comment="Test Mode发送0x421的AWB值" bitcount="32" isSigned="false" encoding="65001" type="int" startValue="0" minValue="0" minValuePhys="0" maxValue="1" maxValuePhys="1" />
+      <variable anlyzLocal="2" readOnly="false" valueSequence="false" unit="" name="peerResetCmd" comment="恢复NM Test Mode初始状态，执行后自动清零" bitcount="32" isSigned="false" encoding="65001" type="int" startValue="0" minValue="0" minValuePhys="0" maxValue="1" maxValuePhys="1" />
+      <variable anlyzLocal="2" readOnly="false" valueSequence="false" unit="" name="viuWakeCmd" comment="VIU主动唤醒按钮(CAPL响应)" bitcount="32" isSigned="false" encoding="65001" type="int" startValue="0" minValue="0" minValuePhys="0" maxValue="1" maxValuePhys="1" />
+      <variable anlyzLocal="2" readOnly="false" valueSequence="false" unit="" name="viuSleepCmd" comment="VIU休眠按钮(CAPL响应)" bitcount="32" isSigned="false" encoding="65001" type="int" startValue="0" minValue="0" minValuePhys="0" maxValue="1" maxValuePhys="1" />
+      <variable anlyzLocal="2" readOnly="false" valueSequence="false" unit="" name="viuNmActive" comment="VIU NM(0x421)发送中 0=停 1=发" bitcount="32" isSigned="false" encoding="65001" type="int" startValue="0" minValue="0" minValuePhys="0" maxValue="1" maxValuePhys="1">
+        <valuetable name="Custom" definesMinMax="true">
+          <valuetableentry value="0" lowerBound="0" upperBound="0" description="Stop" displayString="Stop" />
+          <valuetableentry value="1" lowerBound="1" upperBound="1" description="Active" displayString="Active" />
+        </valuetable>
+      </variable>
+      <variable anlyzLocal="2" readOnly="false" valueSequence="false" unit="" name="bg24Awake" comment="BG24已唤醒(收到0x424)" bitcount="32" isSigned="false" encoding="65001" type="int" startValue="0" minValue="0" minValuePhys="0" maxValue="1" maxValuePhys="1">
+        <valuetable name="Custom" definesMinMax="true">
+          <valuetableentry value="0" lowerBound="0" upperBound="0" description="Sleep" displayString="Sleep" />
+          <valuetableentry value="1" lowerBound="1" upperBound="1" description="Awake" displayString="Awake" />
+        </valuetable>
+      </variable>
+      <variable anlyzLocal="2" readOnly="false" valueSequence="false" unit="" name="viuNmSentCount" comment="0x421 NM发送计数" bitcount="32" isSigned="false" encoding="65001" type="int" startValue="0" minValue="0" minValuePhys="0" maxValue="1000000" maxValuePhys="1000000" />
+      <variable anlyzLocal="2" readOnly="false" valueSequence="false" unit="" name="bcmWakeCmd" comment="BCM NM(0x421)启动按钮" bitcount="32" isSigned="false" encoding="65001" type="int" startValue="0" minValue="0" minValuePhys="0" maxValue="1" maxValuePhys="1" />
+      <variable anlyzLocal="2" readOnly="false" valueSequence="false" unit="" name="bcmSleepCmd" comment="BCM NM(0x421)停止按钮" bitcount="32" isSigned="false" encoding="65001" type="int" startValue="0" minValue="0" minValuePhys="0" maxValue="1" maxValuePhys="1" />
+      <variable anlyzLocal="2" readOnly="false" valueSequence="false" unit="" name="bcmNmActive" comment="BCM NM(0x421)发送中 0=停 1=发" bitcount="32" isSigned="false" encoding="65001" type="int" startValue="0" minValue="0" minValuePhys="0" maxValue="1" maxValuePhys="1">
+        <valuetable name="Custom" definesMinMax="true">
+          <valuetableentry value="0" lowerBound="0" upperBound="0" description="Stop" displayString="Stop" />
+          <valuetableentry value="1" lowerBound="1" upperBound="1" description="Active" displayString="Active" />
+        </valuetable>
+      </variable>
+    </namespace>
+  </namespace>
+</systemvariables>

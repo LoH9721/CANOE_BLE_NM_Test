@@ -1,0 +1,1512 @@
+/*@!Encoding:65001*/
+/*========================================================================
+  BLE_NM_Test.can - BLE DUT AUTOSAR NM first-stage test program
+
+  Target: CANoe 12.0 ordinary CAPL Program Node
+  Peer Tx: VIU_Sim.can only, controlled through nm::peer* system variables
+  Bus observers:
+    - 0x421 read-only VIU peer NM observer
+    - 0x424 read-only real BLE DUT NM observer
+
+  Keys:
+    1..5 : start TC01..TC05
+    x    : abort current test (cleanup is always performed first)
+    m    : mark TC03 external Bluetooth stimulus time
+
+  IMPORTANT:
+    This program never sends 0x421 or 0x424 and owns no peer NM Tx timer.
+    Do not press VIU_Sim.can key 'b' during real DUT testing.
+  ========================================================================*/
+
+variables
+{
+  /* ---- Test cases ---- */
+  const int TC_NONE = 0;
+  const int TC01_BASE_FIELDS = 1;
+  const int TC02_PASSIVE_WAKE = 2;
+  const int TC03_LOCAL_WAKE = 3;
+  const int TC04_PEER_HOLD = 4;
+  const int TC05_RMR_REPEAT = 5;
+
+  /* ---- Verdicts ---- */
+  const int VERDICT_NOT_RUN = 0;
+  const int VERDICT_RUNNING = 1;
+  const int VERDICT_PASS = 2;
+  const int VERDICT_FAIL = 3;
+  const int VERDICT_ABORT = 4;
+
+  /* ---- State machine ---- */
+  const int ST_IDLE = 0;
+  const int ST_WAIT_RESET_ACK = 1;
+  const int ST_WAIT_QUIET_BASE = 2;
+  const int ST_QUIET_GUARD = 3;
+  const int ST_WAIT_PEER_421 = 4;
+  const int ST_WAIT_FIRST_424 = 5;
+  const int ST_OBSERVE_TC02 = 6;
+  const int ST_WAIT_MANUAL_WAKE = 7;
+  const int ST_WAIT_NORMAL = 8;
+  const int ST_WAIT_RMR_421 = 9;
+  const int ST_IMMEDIATE_ARMED = 10;
+  const int ST_COLLECT_IMMEDIATE = 11;
+  const int ST_IMMEDIATE_GUARD = 12;
+  const int ST_TC04_HOLD = 13;
+  const int ST_TC04_RELEASE = 14;
+  const int ST_WAIT_CLEANUP_ACK = 15;
+
+  /* ---- Failure reasons ---- */
+  const int FAIL_TEST_TIMEOUT = 1;
+  const int FAIL_RESET_TIMEOUT = 2;
+  const int FAIL_NO_SAMPLE = 3;
+  const int FAIL_DLC = 4;
+  const int FAIL_SOURCE_ID = 5;
+  const int FAIL_RESERVED = 6;
+  const int FAIL_NO_PEER_421 = 7;
+  const int FAIL_PEER_SOURCE = 8;
+  const int FAIL_PEER_CONTENT = 9;
+  const int FAIL_NO_BLE_RESPONSE = 10;
+  const int FAIL_REPEAT_STATUS = 11;
+  const int FAIL_AWB = 12;
+  const int FAIL_NO_FOLLOWUP = 13;
+  const int FAIL_MANUAL_TIMEOUT = 14;
+  const int FAIL_IMMEDIATE_INTERVAL = 15;
+  const int FAIL_IMMEDIATE_MISSING = 16;
+  const int FAIL_IMMEDIATE_EXTRA = 17;
+  const int FAIL_IMMEDIATE_REPEAT = 18;
+  const int FAIL_TC04_HOLD = 19;
+  const int FAIL_TC04_RELEASE = 20;
+  const int FAIL_NO_RMR_421 = 21;
+  const int FAIL_REPEAT_TRANSITION = 22;
+  const int FAIL_UNEXPECTED_424 = 23;
+
+  /* ---- Frozen project timing ---- */
+  const long TICKS_PER_MS = 100;          /* timeNow(): 10 us per tick */
+  const long IMMEDIATE_MIN_TICKS = 1800;  /* 18 ms */
+  const long IMMEDIATE_MAX_TICKS = 2200;  /* 22 ms */
+  const long NORMAL_MIN_TICKS = 45000;    /* 450 ms */
+  const long NORMAL_MAX_TICKS = 55000;    /* 550 ms */
+  const int IMMEDIATE_FRAME_COUNT = 10;
+  const int IMMEDIATE_GAP_GUARD_MS = 23;
+  const int PEER_NORMAL_CYCLE_MS = 500;
+  const int QUIET_BASE_MS = 5500;
+  const int QUIET_GUARD_MS = 1000;
+  const int TC04_HOLD_MS = 3000;
+  const int TC04_RELEASE_MS = 6500;
+  const int TC04_FINAL_QUIET_MS = 1000;
+  const int TC05_RMR_SEPARATION_MS = 10;
+  const int MANUAL_WAKE_TIMEOUT_MS = 60000;
+  const int RESET_POLL_MS = 20;
+  const int RESET_POLL_LIMIT = 50;
+  const int TC02_OBSERVE_MS = 2500;
+
+  /* ---- Per-test hard timeouts ---- */
+  const int TC01_TIMEOUT_MS = 12000;
+  const int TC02_TIMEOUT_MS = 30000;
+  const int TC03_TIMEOUT_MS = 90000;
+  const int TC04_TIMEOUT_MS = 20000;
+  const int TC05_TIMEOUT_MS = 30000;
+
+  /* ---- Timers: test workflow only; none sends CAN frames ---- */
+  msTimer g_testTimeoutTimer;
+  msTimer g_stepTimer;
+  msTimer g_quietTimer;
+  msTimer g_observationTimer;
+  msTimer g_manualWakeTimer;
+  msTimer g_immediateGapTimer;
+  msTimer g_responseTimer;
+
+  /* ---- Runner state ---- */
+  int g_activeTc;
+  int g_tcState;
+  int g_pendingVerdict;
+  int g_resetPollCount;
+  int g_cleanupPollCount;
+  int g_quietRestartCount;
+
+  /* ---- Unified 0x421 observer ---- */
+  long g_rx421Count;
+  long g_last421Timestamp;
+  byte g_last421SourceNodeId;
+  byte g_last421Rmr;
+  byte g_last421Awb;
+  long g_trigger421Timestamp;
+
+  /* ---- Unified 0x424 observer ---- */
+  long g_rx424Count;
+  long g_first424Timestamp;
+  long g_last424Timestamp;
+  byte g_last424SourceNodeId;
+  byte g_last424Rmr;
+  byte g_last424Awb;
+  byte g_last424Reserved;
+  byte g_last424RepeatSts;
+  byte g_last424Dlc;
+  int g_previousRepeatSts;
+
+  /* ---- Immediate analyzer ---- */
+  int g_immediateArmed;
+  int g_immediateStarted;
+  int g_immediateCount;
+  int g_immediateIntervalCount;
+  long g_immediateLastTimestamp;
+  long g_immediateIntervals[16];
+
+  /* ---- TC02 observation ---- */
+  int g_tc02FollowupCount;
+
+  /* ---- TC03 manual marker ---- */
+  int g_manualMarkerValid;
+  long g_manualMarkerTimestamp;
+  long g_manualPromptTimestamp;
+
+  /* ---- TC04 hold/release observation ---- */
+  int g_tc04HoldRxCount;
+  int g_tc04ReleaseRxCount;
+  int g_tc04NormalGoodIntervals;
+  long g_tc04NormalLastTimestamp;
+  long g_tc04HoldStartTimestamp;
+  long g_tc04ReleaseStartTimestamp;
+  long g_tc04LastRelease424Timestamp;
+
+  /* ---- TC05 normal precondition and RMR control ---- */
+  int g_tc05NormalGoodIntervals;
+  long g_tc05NormalLastTimestamp;
+  int g_tc05ControlPhase;  /* 0=idle, 1=wait cmd clear, 2=separation, 3=restored */
+}
+
+/*========================================================================
+  Common helpers
+  ========================================================================*/
+void cancelAllTestTimers()
+{
+  cancelTimer(g_testTimeoutTimer);
+  cancelTimer(g_stepTimer);
+  cancelTimer(g_quietTimer);
+  cancelTimer(g_observationTimer);
+  cancelTimer(g_manualWakeTimer);
+  cancelTimer(g_immediateGapTimer);
+  cancelTimer(g_responseTimer);
+}
+
+void clearImmediateStats()
+{
+  int i;
+
+  g_immediateArmed = 0;
+  g_immediateStarted = 0;
+  g_immediateCount = 0;
+  g_immediateIntervalCount = 0;
+  g_immediateLastTimestamp = 0;
+  for (i = 0; i < 16; i++)
+  {
+    g_immediateIntervals[i] = 0;
+  }
+}
+
+void clearRx424Stats()
+{
+  g_rx424Count = 0;
+  g_first424Timestamp = 0;
+  g_last424Timestamp = 0;
+  g_last424SourceNodeId = 0;
+  g_last424Rmr = 0;
+  g_last424Awb = 0;
+  g_last424Reserved = 0;
+  g_last424RepeatSts = 0;
+  g_last424Dlc = 0;
+  g_previousRepeatSts = -1;
+}
+
+void clearTestStats()
+{
+  g_rx421Count = 0;
+  g_last421Timestamp = 0;
+  g_last421SourceNodeId = 0;
+  g_last421Rmr = 0;
+  g_last421Awb = 0;
+  g_trigger421Timestamp = 0;
+
+  clearRx424Stats();
+  clearImmediateStats();
+
+  g_tc02FollowupCount = 0;
+  g_manualMarkerValid = 0;
+  g_manualMarkerTimestamp = 0;
+  g_manualPromptTimestamp = 0;
+
+  g_tc04HoldRxCount = 0;
+  g_tc04ReleaseRxCount = 0;
+  g_tc04NormalGoodIntervals = 0;
+  g_tc04NormalLastTimestamp = 0;
+  g_tc04HoldStartTimestamp = 0;
+  g_tc04ReleaseStartTimestamp = 0;
+  g_tc04LastRelease424Timestamp = 0;
+
+  g_tc05NormalGoodIntervals = 0;
+  g_tc05NormalLastTimestamp = 0;
+  g_tc05ControlPhase = 0;
+  g_quietRestartCount = 0;
+}
+
+void writeTcStart(int tc)
+{
+  write("==================================================");
+  if (tc == TC01_BASE_FIELDS)
+    write("[BLE_NM_TEST][TC01 BLE NM Base Fields] START");
+  else if (tc == TC02_PASSIVE_WAKE)
+    write("[BLE_NM_TEST][TC02 Passive Network Wakeup] START");
+  else if (tc == TC03_LOCAL_WAKE)
+    write("[BLE_NM_TEST][TC03 Local Active Wakeup] START");
+  else if (tc == TC04_PEER_HOLD)
+    write("[BLE_NM_TEST][TC04 Peer NM Keeps Network Awake] START");
+  else if (tc == TC05_RMR_REPEAT)
+    write("[BLE_NM_TEST][TC05 RMR -> Repeat Message State] START");
+  write("==================================================");
+}
+
+void writeFinalVerdict()
+{
+  write("--------------------------------------------------");
+  if (g_pendingVerdict == VERDICT_PASS)
+  {
+    write("[BLE_NM_TEST][TC%02d] PASS", g_activeTc);
+    write("Expected: All mandatory checks pass and peer controls are cleaned");
+    write("Actual: Mandatory checks passed; peerResetCmd acknowledged");
+  }
+  else if (g_pendingVerdict == VERDICT_ABORT)
+  {
+    write("[BLE_NM_TEST][TC%02d] ABORT", g_activeTc);
+    write("Reason: Operator requested abort with key 'x'");
+    write("Expected: Test reaches a normal terminal verdict");
+    write("Actual: Test aborted after peer cleanup");
+  }
+  else
+  {
+    write("[BLE_NM_TEST][TC%02d] FAIL", g_activeTc);
+    write("Reason: See ERROR DETECTED details above");
+    write("Expected: Failed check meets its stated expected value");
+    write("Actual: Peer cleanup completed; test remains failed");
+  }
+  write("==================================================");
+
+  g_activeTc = TC_NONE;
+  g_tcState = ST_IDLE;
+  g_pendingVerdict = VERDICT_NOT_RUN;
+  g_immediateArmed = 0;
+  g_immediateStarted = 0;
+  g_tc05ControlPhase = 0;
+}
+
+void startCleanup(int verdict)
+{
+  if (g_activeTc == TC_NONE || g_tcState == ST_WAIT_CLEANUP_ACK)
+  {
+    return;
+  }
+
+  cancelAllTestTimers();
+  g_pendingVerdict = verdict;
+  g_immediateArmed = 0;
+  g_immediateStarted = 0;
+  g_tc05ControlPhase = 0;
+
+  write("[BLE_NM_TEST][TC%02d][CLEANUP] START", g_activeTc);
+  @sysvar::nm::peerNmEnable = 0;
+  @sysvar::nm::peerRmr = 0;
+  @sysvar::nm::peerAwb = 0;
+  @sysvar::nm::peerNmCycleMs = PEER_NORMAL_CYCLE_MS;
+  @sysvar::nm::peerSendOnceCmd = 0;
+  @sysvar::nm::peerResetCmd = 1;
+
+  g_cleanupPollCount = 0;
+  g_tcState = ST_WAIT_CLEANUP_ACK;
+  setTimer(g_stepTimer, RESET_POLL_MS);
+}
+
+void failTest(int reason, long actual, long expectedMin, long expectedMax, int frameNo)
+{
+  if (g_activeTc == TC_NONE || g_tcState == ST_WAIT_CLEANUP_ACK)
+  {
+    return;
+  }
+
+  write("[BLE_NM_TEST][TC%02d][ERROR DETECTED]", g_activeTc);
+
+  if (reason == FAIL_TEST_TIMEOUT)
+  {
+    write("Reason: Test case hard timeout in state=%d", g_tcState);
+    write("Expected: Test reaches PASS or a specific FAIL before hard timeout");
+    write("Actual: Hard timeout expired");
+  }
+  else if (reason == FAIL_RESET_TIMEOUT)
+  {
+    write("Reason: peerResetCmd did not acknowledge in time");
+    write("Expected: peerResetCmd=0 and peer controls at safe defaults");
+    write("Actual: reset poll count=%d", actual);
+  }
+  else if (reason == FAIL_NO_SAMPLE)
+  {
+    write("Reason: No BLE NM 0x424 sample received");
+    write("Expected: At least one 0x424 sample while BLE is already network-active");
+    write("Actual: 0 samples before TC01 timeout");
+  }
+  else if (reason == FAIL_DLC)
+  {
+    write("Reason: BLE NM DLC is invalid");
+    write("Expected: DLC=8");
+    write("Actual: DLC=%d", actual);
+  }
+  else if (reason == FAIL_SOURCE_ID)
+  {
+    write("Reason: BLE SourceNodeID is invalid");
+    write("Expected: SourceNodeID=0x24");
+    write("Actual: SourceNodeID=0x%02X", actual);
+  }
+  else if (reason == FAIL_RESERVED)
+  {
+    write("Reason: BLE Byte1 Bit3 Reserved is not zero");
+    write("Expected: Reserved=0");
+    write("Actual: Reserved=%d", actual);
+  }
+  else if (reason == FAIL_NO_PEER_421)
+  {
+    write("Reason: Requested peer NM was not observed on CAN");
+    write("Expected: One actual 0x421 after peerSendOnceCmd=1");
+    write("Actual: No matching 0x421 before timeout");
+  }
+  else if (reason == FAIL_PEER_SOURCE)
+  {
+    write("Reason: Observed 0x421 has unexpected SourceNodeID");
+    write("Expected: SourceNodeID=0x21");
+    write("Actual: SourceNodeID=0x%02X", actual);
+  }
+  else if (reason == FAIL_PEER_CONTENT)
+  {
+    write("Reason: TC02 peer stimulus contains unexpected RMR/AWB");
+    write("Expected: RMR=0 and AWB=0");
+    write("Actual: RMR=%d AWB=%d", g_last421Rmr, g_last421Awb);
+  }
+  else if (reason == FAIL_NO_BLE_RESPONSE)
+  {
+    write("Reason: BLE did not send 0x424 after the valid trigger");
+    write("Expected: At least one BLE 0x424 response");
+    write("Actual: No response before timeout");
+  }
+  else if (reason == FAIL_REPEAT_STATUS)
+  {
+    write("Reason: BLE RepeatSts did not show Repeat Message State");
+    write("Expected: RepeatSts=1");
+    write("Actual: RepeatSts=%d", actual);
+  }
+  else if (reason == FAIL_AWB)
+  {
+    write("Reason: TC03 first BLE NM does not indicate active wakeup");
+    write("Expected: AWB=1");
+    write("Actual: AWB=%d", actual);
+  }
+  else if (reason == FAIL_NO_FOLLOWUP)
+  {
+    write("Reason: BLE sent no subsequent NM after first response");
+    write("Expected: At least one follow-up 0x424");
+    write("Actual: follow-up count=%d", actual);
+  }
+  else if (reason == FAIL_MANUAL_TIMEOUT)
+  {
+    write("Reason: Manual Bluetooth wake stimulus timed out");
+    write("Expected: Valid active-wakeup 0x424 within %d ms", MANUAL_WAKE_TIMEOUT_MS);
+    write("Actual: No valid 0x424 before timeout");
+  }
+  else if (reason == FAIL_IMMEDIATE_INTERVAL)
+  {
+    write("Reason: Immediate NM Frame #%d interval is out of range", frameNo);
+    write("Expected: 18.00~22.00 ms");
+    write("Actual: %d.%02d ms", actual / TICKS_PER_MS, actual % TICKS_PER_MS);
+  }
+  else if (reason == FAIL_IMMEDIATE_MISSING)
+  {
+    write("Reason: Immediate NM sequence ended before Frame #10");
+    write("Expected: 10 frames and 9 intervals");
+    write("Actual: frames=%d intervals=%d", actual, g_immediateIntervalCount);
+  }
+  else if (reason == FAIL_IMMEDIATE_EXTRA)
+  {
+    write("Reason: Additional Immediate NM frame detected after Frame #10");
+    write("Expected: Exactly 10 Immediate frames");
+    write("Actual: Immediate frame #%d detected", actual);
+  }
+  else if (reason == FAIL_IMMEDIATE_REPEAT)
+  {
+    write("Reason: RepeatSts dropped during hard Immediate sequence");
+    write("Expected: RepeatSts=1 for Immediate Frame #%d", frameNo);
+    write("Actual: RepeatSts=%d", actual);
+  }
+  else if (reason == FAIL_TC04_HOLD)
+  {
+    write("Reason: BLE NM did not remain externally observable during peer hold");
+    write("Expected: Follow-up 0x424 frames during %d ms hold", TC04_HOLD_MS);
+    write("Actual: hold receive count=%d", actual);
+  }
+  else if (reason == FAIL_TC04_RELEASE)
+  {
+    write("Reason: BLE NM was not quiet at the end of release observation");
+    write("Expected: At least %d ms without 0x424 at end of %d ms window",
+          TC04_FINAL_QUIET_MS, TC04_RELEASE_MS);
+    write("Actual: final quiet=%d.%02d ms", actual / TICKS_PER_MS, actual % TICKS_PER_MS);
+  }
+  else if (reason == FAIL_NO_RMR_421)
+  {
+    write("Reason: RMR trigger frame was not observed on CAN");
+    write("Expected: Actual 0x421 with SourceNodeID=0x21 and RMR=1");
+    write("Actual: No matching RMR=1 frame before timeout");
+  }
+  else if (reason == FAIL_REPEAT_TRANSITION)
+  {
+    write("Reason: BLE did not show a new RepeatSts 0->1 transition after RMR");
+    write("Expected: First post-trigger transition RepeatSts 0->1");
+    write("Actual: No valid transition before timeout");
+  }
+  else if (reason == FAIL_UNEXPECTED_424)
+  {
+    write("Reason: BLE 0x424 appeared before the expected peer trigger was observed");
+    write("Expected: Actual 0x421 trigger first, then BLE 0x424 response");
+    write("Actual: 0x424 received while state=%d", g_tcState);
+  }
+  else
+  {
+    write("Reason: Unclassified test failure code=%d", reason);
+    write("Expected: A classified test result");
+    write("Actual: reason=%d actual=%d expectedMin=%d expectedMax=%d",
+          reason, actual, expectedMin, expectedMax);
+  }
+
+  startCleanup(VERDICT_FAIL);
+}
+
+int base424IsValid(byte dlc, byte source, byte reserved)
+{
+  if (dlc != 8)
+  {
+    failTest(FAIL_DLC, dlc, 8, 8, 0);
+    return 0;
+  }
+  if (source != 0x24)
+  {
+    failTest(FAIL_SOURCE_ID, source, 0x24, 0x24, 0);
+    return 0;
+  }
+  if (reserved != 0)
+  {
+    failTest(FAIL_RESERVED, reserved, 0, 0, 0);
+    return 0;
+  }
+  return 1;
+}
+
+void startTestTimeout(int tc)
+{
+  if (tc == TC01_BASE_FIELDS)
+    setTimer(g_testTimeoutTimer, TC01_TIMEOUT_MS);
+  else if (tc == TC02_PASSIVE_WAKE)
+    setTimer(g_testTimeoutTimer, TC02_TIMEOUT_MS);
+  else if (tc == TC03_LOCAL_WAKE)
+    setTimer(g_testTimeoutTimer, TC03_TIMEOUT_MS);
+  else if (tc == TC04_PEER_HOLD)
+    setTimer(g_testTimeoutTimer, TC04_TIMEOUT_MS);
+  else if (tc == TC05_RMR_REPEAT)
+    setTimer(g_testTimeoutTimer, TC05_TIMEOUT_MS);
+}
+
+void beginQuietBase()
+{
+  g_tcState = ST_WAIT_QUIET_BASE;
+  write("[BLE_NM_TEST][TC%02d][STEP] Quiet base wait started", g_activeTc);
+  write("Expected: peer disabled and no BLE 0x424 for at least %d ms", QUIET_BASE_MS);
+  write("Actual: Waiting; avoid phone connection and other local wake conditions");
+  setTimer(g_quietTimer, QUIET_BASE_MS);
+}
+
+void beginTcBody()
+{
+  if (g_activeTc == TC01_BASE_FIELDS)
+  {
+    g_tcState = ST_WAIT_FIRST_424;
+    write("[BLE_NM_TEST][TC01][STEP] Wait for one BLE NM sample");
+    write("Expected: BLE is already network-active and sends 0x424");
+    write("Actual: TC01 does not wake BLE");
+    setTimer(g_responseTimer, 10000);
+  }
+  else if (g_activeTc == TC02_PASSIVE_WAKE || g_activeTc == TC03_LOCAL_WAKE)
+  {
+    beginQuietBase();
+  }
+  else if (g_activeTc == TC04_PEER_HOLD)
+  {
+    g_tcState = ST_WAIT_FIRST_424;
+    @sysvar::nm::peerNmCycleMs = PEER_NORMAL_CYCLE_MS;
+    @sysvar::nm::peerNmEnable = 1;
+    write("[BLE_NM_TEST][TC04][STEP] Peer periodic NM enabled");
+    write("Expected: 0x421 starts immediately, then every %d ms", PEER_NORMAL_CYCLE_MS);
+    write("Actual: Waiting for BLE 0x424 response");
+    setTimer(g_responseTimer, 2500);
+  }
+  else if (g_activeTc == TC05_RMR_REPEAT)
+  {
+    g_tcState = ST_WAIT_NORMAL;
+    @sysvar::nm::peerNmCycleMs = PEER_NORMAL_CYCLE_MS;
+    @sysvar::nm::peerNmEnable = 1;
+    write("[BLE_NM_TEST][TC05][STEP] Establish BLE normal network activity");
+    write("Expected: RepeatSts=0 and stable 450~550 ms BLE NM intervals");
+    write("Actual: Waiting for normal activity precondition");
+    setTimer(g_responseTimer, 3000);
+  }
+}
+
+void startTc(int tc)
+{
+  if (g_activeTc != TC_NONE)
+  {
+    write("[BLE_NM_TEST] Start rejected: TC%02d is already running in state=%d",
+          g_activeTc, g_tcState);
+    return;
+  }
+
+  cancelAllTestTimers();
+  g_activeTc = tc;
+  g_pendingVerdict = VERDICT_RUNNING;
+  g_tcState = ST_WAIT_RESET_ACK;
+  g_resetPollCount = 0;
+  clearTestStats();
+  writeTcStart(tc);
+
+  @sysvar::nm::nmTestMode = 1;
+  @sysvar::nm::peerNmEnable = 0;
+  @sysvar::nm::peerRmr = 0;
+  @sysvar::nm::peerAwb = 0;
+  @sysvar::nm::peerNmCycleMs = PEER_NORMAL_CYCLE_MS;
+  @sysvar::nm::peerSendOnceCmd = 0;
+  @sysvar::nm::peerResetCmd = 1;
+
+  write("[BLE_NM_TEST][TC%02d][INIT] peer reset requested", tc);
+  write("Expected: Test Mode=1, peer disabled, RMR=0, AWB=0, cycle=500 ms");
+  write("Actual: Waiting for asynchronous peerResetCmd acknowledgement");
+
+  startTestTimeout(tc);
+  setTimer(g_stepTimer, RESET_POLL_MS);
+}
+
+void startHardImmediate(long timestamp)
+{
+  clearImmediateStats();
+  g_immediateArmed = 1;
+  g_immediateStarted = 1;
+  g_immediateCount = 1;
+  g_immediateLastTimestamp = timestamp;
+  g_tcState = ST_COLLECT_IMMEDIATE;
+
+  write("[BLE_NM_TEST][TC%02d][IMMEDIATE] Frame #1 accepted at %d.%02d ms",
+        g_activeTc, timestamp / TICKS_PER_MS, timestamp % TICKS_PER_MS);
+  write("Expected: Total 10 frames and 9 intervals in 18.00~22.00 ms");
+  write("Actual: frames=1 intervals=0");
+  setTimer(g_immediateGapTimer, IMMEDIATE_GAP_GUARD_MS);
+}
+
+void processHardImmediate(long timestamp, byte repeatSts)
+{
+  long interval;
+  int nextFrame;
+
+  interval = timestamp - g_immediateLastTimestamp;
+
+  if (g_tcState == ST_IMMEDIATE_GUARD)
+  {
+    if (interval <= IMMEDIATE_MAX_TICKS)
+    {
+      failTest(FAIL_IMMEDIATE_EXTRA, g_immediateCount + 1,
+               IMMEDIATE_FRAME_COUNT, IMMEDIATE_FRAME_COUNT,
+               g_immediateCount + 1);
+    }
+    else
+    {
+      cancelTimer(g_immediateGapTimer);
+      write("[BLE_NM_TEST][TC%02d][CHECK][PASS] No 11th Immediate frame", g_activeTc);
+      write("Expected: Next frame interval >22.00 ms");
+      write("Actual: %d.%02d ms", interval / TICKS_PER_MS, interval % TICKS_PER_MS);
+      startCleanup(VERDICT_PASS);
+    }
+    return;
+  }
+
+  nextFrame = g_immediateCount + 1;
+  if (repeatSts != 1)
+  {
+    failTest(FAIL_IMMEDIATE_REPEAT, repeatSts, 1, 1, nextFrame);
+    return;
+  }
+
+  write("[BLE_NM_TEST][TC%02d][INTERVAL] Frame #%d -> #%d = %d.%02d ms",
+        g_activeTc, g_immediateCount, nextFrame,
+        interval / TICKS_PER_MS, interval % TICKS_PER_MS);
+
+  if (interval < IMMEDIATE_MIN_TICKS || interval > IMMEDIATE_MAX_TICKS)
+  {
+    failTest(FAIL_IMMEDIATE_INTERVAL, interval,
+             IMMEDIATE_MIN_TICKS, IMMEDIATE_MAX_TICKS, nextFrame);
+    return;
+  }
+
+  if (g_immediateIntervalCount < 16)
+  {
+    g_immediateIntervals[g_immediateIntervalCount] = interval;
+  }
+  g_immediateIntervalCount = g_immediateIntervalCount + 1;
+  g_immediateCount = g_immediateCount + 1;
+  g_immediateLastTimestamp = timestamp;
+  cancelTimer(g_immediateGapTimer);
+
+  if (g_immediateCount == IMMEDIATE_FRAME_COUNT)
+  {
+    g_tcState = ST_IMMEDIATE_GUARD;
+    write("[BLE_NM_TEST][TC%02d][CHECK][PASS] Immediate frame count reached 10", g_activeTc);
+    write("Expected: frames=10 intervals=9");
+    write("Actual: frames=%d intervals=%d", g_immediateCount, g_immediateIntervalCount);
+    setTimer(g_immediateGapTimer, IMMEDIATE_GAP_GUARD_MS);
+  }
+  else
+  {
+    setTimer(g_immediateGapTimer, IMMEDIATE_GAP_GUARD_MS);
+  }
+}
+
+void triggerTc05Rmr()
+{
+  g_tcState = ST_WAIT_RMR_421;
+  g_tc05ControlPhase = 0;
+  @sysvar::nm::peerNmEnable = 0;
+  @sysvar::nm::peerRmr = 1;
+  @sysvar::nm::peerSendOnceCmd = 1;
+
+  write("[BLE_NM_TEST][TC05][STEP] Single RMR peer frame requested");
+  write("Expected: Actual 0x421 Source=0x21 RMR=1 before arming Immediate detection");
+  write("Actual: Waiting for read-only 0x421 observer");
+  setTimer(g_responseTimer, 1200);
+}
+
+/*========================================================================
+  Program lifecycle and keyboard runner
+  ========================================================================*/
+on start
+{
+  cancelAllTestTimers();
+  g_activeTc = TC_NONE;
+  g_tcState = ST_IDLE;
+  g_pendingVerdict = VERDICT_NOT_RUN;
+  clearTestStats();
+
+  write("==================================================");
+  write("[BLE_NM_TEST] BLE NM test program ready");
+  write("Keys: 1=TC01 2=TC02 3=TC03 4=TC04 5=TC05 x=Abort m=TC03 marker");
+  write("IMPORTANT: This program is read-only for 0x421/0x424 and never transmits CAN frames");
+  write("IMPORTANT: Do not press VIU_Sim key 'b' during real BLE DUT testing");
+  write("==================================================");
+}
+
+on key '1'
+{
+  startTc(TC01_BASE_FIELDS);
+}
+
+on key '2'
+{
+  startTc(TC02_PASSIVE_WAKE);
+}
+
+on key '3'
+{
+  startTc(TC03_LOCAL_WAKE);
+}
+
+on key '4'
+{
+  startTc(TC04_PEER_HOLD);
+}
+
+on key '5'
+{
+  startTc(TC05_RMR_REPEAT);
+}
+
+on key 'x'
+{
+  if (g_activeTc == TC_NONE)
+  {
+    write("[BLE_NM_TEST] Abort ignored: no active test");
+    return;
+  }
+  if (g_tcState == ST_WAIT_CLEANUP_ACK)
+  {
+    write("[BLE_NM_TEST] Abort ignored: cleanup already running");
+    return;
+  }
+
+  write("[BLE_NM_TEST][TC%02d][ABORT REQUESTED]", g_activeTc);
+  write("Reason: Operator pressed key 'x'");
+  write("Expected: Current test stops only after cleanup");
+  write("Actual: Cleanup requested");
+  startCleanup(VERDICT_ABORT);
+}
+
+on key 'm'
+{
+  if (g_activeTc == TC03_LOCAL_WAKE && g_tcState == ST_WAIT_MANUAL_WAKE)
+  {
+    if (g_manualMarkerValid == 0)
+    {
+      g_manualMarkerValid = 1;
+      g_manualMarkerTimestamp = timeNow();
+      write("[BLE_NM_TEST][TC03][MARKER] External Bluetooth stimulus marker at %d.%02d ms",
+            g_manualMarkerTimestamp / TICKS_PER_MS,
+            g_manualMarkerTimestamp % TICKS_PER_MS);
+    }
+    else
+    {
+      write("[BLE_NM_TEST][TC03][MARKER] Ignored: marker already recorded");
+    }
+  }
+  else
+  {
+    write("[BLE_NM_TEST] Marker 'm' ignored: TC03 is not waiting for manual wake");
+  }
+}
+
+/*========================================================================
+  Read-only bus observer: VIU peer 0x421
+  ========================================================================*/
+on message 0x421
+{
+  long timestamp;
+  byte source;
+  byte rmr;
+  byte awb;
+
+  timestamp = timeNow();
+  source = this.byte(0);
+  rmr = this.byte(1) & 0x01;
+  awb = (this.byte(1) >> 4) & 0x01;
+
+  g_rx421Count = g_rx421Count + 1;
+  g_last421Timestamp = timestamp;
+  g_last421SourceNodeId = source;
+  g_last421Rmr = rmr;
+  g_last421Awb = awb;
+
+  if (g_activeTc == TC_NONE || g_tcState == ST_WAIT_CLEANUP_ACK)
+  {
+    return;
+  }
+
+  write("[BLE_NM_TEST][TC%02d][RX421#%d] t=%d.%02d ms Src=0x%02X RMR=%d AWB=%d",
+        g_activeTc, g_rx421Count,
+        timestamp / TICKS_PER_MS, timestamp % TICKS_PER_MS,
+        source, rmr, awb);
+
+  if (g_activeTc == TC02_PASSIVE_WAKE && g_tcState == ST_WAIT_PEER_421)
+  {
+    if (source != 0x21)
+    {
+      failTest(FAIL_PEER_SOURCE, source, 0x21, 0x21, 0);
+      return;
+    }
+    if (rmr != 0 || awb != 0)
+    {
+      failTest(FAIL_PEER_CONTENT, 0, 0, 0, 0);
+      return;
+    }
+
+    cancelTimer(g_responseTimer);
+    g_trigger421Timestamp = timestamp;
+    g_immediateArmed = 1;
+    g_immediateStarted = 0;
+    g_tcState = ST_WAIT_FIRST_424;
+    write("[BLE_NM_TEST][TC02][TRIGGER] Actual peer 0x421 observed");
+    write("Expected: Source=0x21 RMR=0 AWB=0");
+    write("Actual: Source=0x%02X RMR=%d AWB=%d timestamp=%d.%02d ms",
+          source, rmr, awb,
+          timestamp / TICKS_PER_MS, timestamp % TICKS_PER_MS);
+    setTimer(g_responseTimer, 1800);
+  }
+  else if (g_activeTc == TC05_RMR_REPEAT && g_tcState == ST_WAIT_RMR_421 && rmr == 1)
+  {
+    if (source != 0x21)
+    {
+      failTest(FAIL_PEER_SOURCE, source, 0x21, 0x21, 0);
+      return;
+    }
+
+    cancelTimer(g_responseTimer);
+    g_trigger421Timestamp = timestamp;
+    g_immediateArmed = 1;
+    g_immediateStarted = 0;
+    g_tcState = ST_IMMEDIATE_ARMED;
+    g_tc05ControlPhase = 1;
+
+    write("[BLE_NM_TEST][TC05][TRIGGER] Actual RMR=1 peer 0x421 observed");
+    write("Expected: Arm only after actual Source=0x21 RMR=1 frame");
+    write("Actual: timestamp=%d.%02d ms Source=0x%02X RMR=%d",
+          timestamp / TICKS_PER_MS, timestamp % TICKS_PER_MS, source, rmr);
+
+    setTimer(g_stepTimer, 5);
+    setTimer(g_responseTimer, 1800);
+  }
+}
+
+/*========================================================================
+  Read-only bus observer: real BLE DUT 0x424
+  ========================================================================*/
+on message 0x424
+{
+  long timestamp;
+  long interval;
+  long responseDelta;
+  byte dlc;
+  byte source;
+  byte rmr;
+  byte awb;
+  byte reserved;
+  byte repeatSts;
+  int previousRepeat;
+
+  timestamp = timeNow();
+  dlc = this.dlc;
+  source = this.byte(0);
+  rmr = this.byte(1) & 0x01;
+  reserved = (this.byte(1) >> 3) & 0x01;
+  awb = (this.byte(1) >> 4) & 0x01;
+  repeatSts = this.byte(2) & 0x01;
+  previousRepeat = g_previousRepeatSts;
+
+  g_rx424Count = g_rx424Count + 1;
+  if (g_first424Timestamp == 0)
+  {
+    g_first424Timestamp = timestamp;
+  }
+  interval = 0;
+  if (g_last424Timestamp != 0)
+  {
+    interval = timestamp - g_last424Timestamp;
+  }
+  g_last424Timestamp = timestamp;
+  g_last424SourceNodeId = source;
+  g_last424Rmr = rmr;
+  g_last424Awb = awb;
+  g_last424Reserved = reserved;
+  g_last424RepeatSts = repeatSts;
+  g_last424Dlc = dlc;
+
+  if (g_activeTc == TC_NONE || g_tcState == ST_WAIT_CLEANUP_ACK)
+  {
+    g_previousRepeatSts = repeatSts;
+    return;
+  }
+
+  if (g_tcState == ST_WAIT_QUIET_BASE)
+  {
+    g_quietRestartCount = g_quietRestartCount + 1;
+    write("[BLE_NM_TEST][TC%02d][QUIET] 0x424 observed; restart %d ms base wait",
+          g_activeTc, QUIET_BASE_MS);
+    setTimer(g_quietTimer, QUIET_BASE_MS);
+    g_previousRepeatSts = repeatSts;
+    return;
+  }
+
+  if (g_tcState == ST_QUIET_GUARD)
+  {
+    g_quietRestartCount = g_quietRestartCount + 1;
+    write("[BLE_NM_TEST][TC%02d][QUIET] Guard failed by 0x424; restart base wait",
+          g_activeTc);
+    write("Expected: No 0x424 during %d ms additional guard", QUIET_GUARD_MS);
+    write("Actual: 0x424 received at %d.%02d ms",
+          timestamp / TICKS_PER_MS, timestamp % TICKS_PER_MS);
+    beginQuietBase();
+    g_previousRepeatSts = repeatSts;
+    return;
+  }
+
+  if (g_activeTc == TC02_PASSIVE_WAKE && g_tcState == ST_WAIT_PEER_421)
+  {
+    g_previousRepeatSts = repeatSts;
+    failTest(FAIL_UNEXPECTED_424, 0, 0, 0, 0);
+    return;
+  }
+
+  write("[BLE_NM_TEST][TC%02d][RX424#%d] t=%d.%02d ms DLC=%d Src=0x%02X RMR=%d AWB=%d Reserved=%d RepeatSts=%d",
+        g_activeTc, g_rx424Count,
+        timestamp / TICKS_PER_MS, timestamp % TICKS_PER_MS,
+        dlc, source, rmr, awb, reserved, repeatSts);
+  if (interval > 0)
+  {
+    write("[BLE_NM_TEST][TC%02d][RX424 INTERVAL] %d.%02d ms",
+          g_activeTc, interval / TICKS_PER_MS, interval % TICKS_PER_MS);
+  }
+
+  if (!base424IsValid(dlc, source, reserved))
+  {
+    g_previousRepeatSts = repeatSts;
+    return;
+  }
+
+  /* ---- TC01: one valid field sample only ---- */
+  if (g_activeTc == TC01_BASE_FIELDS && g_tcState == ST_WAIT_FIRST_424)
+  {
+    cancelTimer(g_responseTimer);
+    write("[BLE_NM_TEST][TC01][CHECK][PASS] BLE NM base fields");
+    write("Expected: DLC=8 Source=0x24 Reserved=0");
+    write("Actual: DLC=%d Source=0x%02X Reserved=%d RMR=%d AWB=%d RepeatSts=%d",
+          dlc, source, reserved, rmr, awb, repeatSts);
+    g_previousRepeatSts = repeatSts;
+    startCleanup(VERDICT_PASS);
+    return;
+  }
+
+  /* ---- TC02: first passive response and non-hard Immediate observation ---- */
+  if (g_activeTc == TC02_PASSIVE_WAKE && g_tcState == ST_WAIT_FIRST_424)
+  {
+    cancelTimer(g_responseTimer);
+    if (repeatSts != 1)
+    {
+      g_previousRepeatSts = repeatSts;
+      failTest(FAIL_REPEAT_STATUS, repeatSts, 1, 1, 0);
+      return;
+    }
+
+    responseDelta = timestamp - g_trigger421Timestamp;
+    write("[BLE_NM_TEST][TC02][CHECK][PASS] BLE passive wake response fields");
+    write("Expected: DLC=8 Source=0x24 RepeatSts=1 Reserved=0");
+    write("Actual: DLC=%d Source=0x%02X RepeatSts=%d Reserved=%d AWB=%d",
+          dlc, source, repeatSts, reserved, awb);
+    write("[BLE_NM_TEST][TC02][TIMING] 0x421 actual bus timestamp=%d.%02d ms",
+          g_trigger421Timestamp / TICKS_PER_MS,
+          g_trigger421Timestamp % TICKS_PER_MS);
+    write("[BLE_NM_TEST][TC02][TIMING] 0x424 first response timestamp=%d.%02d ms",
+          timestamp / TICKS_PER_MS, timestamp % TICKS_PER_MS);
+    write("[BLE_NM_TEST][TC02][TIMING] Peer NM observed on CAN -> BLE first NM response=%d.%02d ms",
+          responseDelta / TICKS_PER_MS, responseDelta % TICKS_PER_MS);
+    write("[BLE_NM_TEST][TC02][INFO] This delta is not internal T_WakeUp or T_START_NM_TX");
+
+    g_tc02FollowupCount = 0;
+    g_immediateArmed = 1;
+    g_immediateStarted = 1;
+    g_immediateCount = 1;
+    g_immediateIntervalCount = 0;
+    g_immediateLastTimestamp = timestamp;
+    g_tcState = ST_OBSERVE_TC02;
+    setTimer(g_observationTimer, TC02_OBSERVE_MS);
+    g_previousRepeatSts = repeatSts;
+    return;
+  }
+
+  if (g_activeTc == TC02_PASSIVE_WAKE && g_tcState == ST_OBSERVE_TC02)
+  {
+    g_tc02FollowupCount = g_tc02FollowupCount + 1;
+    if (g_immediateStarted != 0)
+    {
+      interval = timestamp - g_immediateLastTimestamp;
+      if (repeatSts == 1 && interval >= IMMEDIATE_MIN_TICKS && interval <= IMMEDIATE_MAX_TICKS)
+      {
+        if (g_immediateIntervalCount < 16)
+        {
+          g_immediateIntervals[g_immediateIntervalCount] = interval;
+        }
+        g_immediateIntervalCount = g_immediateIntervalCount + 1;
+        g_immediateCount = g_immediateCount + 1;
+        g_immediateLastTimestamp = timestamp;
+        write("[BLE_NM_TEST][TC02][OBSERVE] Immediate-like Frame #%d interval=%d.%02d ms",
+              g_immediateCount,
+              interval / TICKS_PER_MS, interval % TICKS_PER_MS);
+      }
+      else
+      {
+        g_immediateStarted = 0;
+        write("[BLE_NM_TEST][TC02][OBSERVE] Immediate-like sequence ended");
+        write("Expected: Observation only; no hard 10-frame requirement in TC02");
+        write("Actual: frames=%d intervals=%d nextInterval=%d.%02d ms RepeatSts=%d",
+              g_immediateCount, g_immediateIntervalCount,
+              interval / TICKS_PER_MS, interval % TICKS_PER_MS, repeatSts);
+      }
+    }
+    g_previousRepeatSts = repeatSts;
+    return;
+  }
+
+  /* ---- TC03: manual local active wake and hard Immediate sequence ---- */
+  if (g_activeTc == TC03_LOCAL_WAKE && g_tcState == ST_WAIT_MANUAL_WAKE)
+  {
+    if (awb != 1)
+    {
+      g_previousRepeatSts = repeatSts;
+      failTest(FAIL_AWB, awb, 1, 1, 1);
+      return;
+    }
+    if (repeatSts != 1)
+    {
+      g_previousRepeatSts = repeatSts;
+      failTest(FAIL_REPEAT_STATUS, repeatSts, 1, 1, 1);
+      return;
+    }
+
+    cancelTimer(g_manualWakeTimer);
+    if (g_manualMarkerValid != 0)
+    {
+      responseDelta = timestamp - g_manualMarkerTimestamp;
+      write("[BLE_NM_TEST][TC03][TIMING] External stimulus marker -> first NM response=%d.%02d ms",
+            responseDelta / TICKS_PER_MS, responseDelta % TICKS_PER_MS);
+    }
+    else
+    {
+      responseDelta = timestamp - g_manualPromptTimestamp;
+      write("[BLE_NM_TEST][TC03][TIMING] Prompt displayed -> first NM response=%d.%02d ms",
+            responseDelta / TICKS_PER_MS, responseDelta % TICKS_PER_MS);
+    }
+    write("[BLE_NM_TEST][TC03][INFO] Timing is not internal T_WakeUp or T_START_NM_TX");
+    write("[BLE_NM_TEST][TC03][CHECK][PASS] Valid active-wakeup first frame");
+    write("Expected: DLC=8 Source=0x24 AWB=1 RepeatSts=1 Reserved=0");
+    write("Actual: DLC=%d Source=0x%02X AWB=%d RepeatSts=%d Reserved=%d",
+          dlc, source, awb, repeatSts, reserved);
+    g_previousRepeatSts = repeatSts;
+    startHardImmediate(timestamp);
+    return;
+  }
+
+  /* ---- TC04: peer hold and release external behavior ---- */
+  if (g_activeTc == TC04_PEER_HOLD && g_tcState == ST_WAIT_FIRST_424)
+  {
+    cancelTimer(g_responseTimer);
+    g_tc04HoldRxCount = 1;
+    g_tc04NormalGoodIntervals = 0;
+    g_tc04NormalLastTimestamp = 0;
+    if (repeatSts == 0)
+    {
+      g_tc04NormalLastTimestamp = timestamp;
+    }
+    g_tc04HoldStartTimestamp = timestamp;
+    g_tcState = ST_TC04_HOLD;
+    write("[BLE_NM_TEST][TC04][STEP] Network hold observation started");
+    write("Expected: BLE 0x424 remains externally observable for %d ms", TC04_HOLD_MS);
+    write("Actual: first response received; collecting hold behavior");
+    setTimer(g_observationTimer, TC04_HOLD_MS);
+    g_previousRepeatSts = repeatSts;
+    return;
+  }
+
+  if (g_activeTc == TC04_PEER_HOLD && g_tcState == ST_TC04_HOLD)
+  {
+    g_tc04HoldRxCount = g_tc04HoldRxCount + 1;
+    if (repeatSts == 0)
+    {
+      if (g_tc04NormalLastTimestamp != 0)
+      {
+        interval = timestamp - g_tc04NormalLastTimestamp;
+        if (interval >= NORMAL_MIN_TICKS && interval <= NORMAL_MAX_TICKS)
+        {
+          g_tc04NormalGoodIntervals = g_tc04NormalGoodIntervals + 1;
+        }
+        write("[BLE_NM_TEST][TC04][NORMAL OBSERVE] interval=%d.%02d ms goodCount=%d",
+              interval / TICKS_PER_MS, interval % TICKS_PER_MS,
+              g_tc04NormalGoodIntervals);
+      }
+      g_tc04NormalLastTimestamp = timestamp;
+    }
+    else
+    {
+      g_tc04NormalLastTimestamp = 0;
+    }
+    g_previousRepeatSts = repeatSts;
+    return;
+  }
+
+  if (g_activeTc == TC04_PEER_HOLD && g_tcState == ST_TC04_RELEASE)
+  {
+    g_tc04ReleaseRxCount = g_tc04ReleaseRxCount + 1;
+    g_tc04LastRelease424Timestamp = timestamp;
+    g_previousRepeatSts = repeatSts;
+    return;
+  }
+
+  /* ---- TC05: establish normal state, observe RMR, then hard Immediate ---- */
+  if (g_activeTc == TC05_RMR_REPEAT && g_tcState == ST_WAIT_NORMAL)
+  {
+    cancelTimer(g_responseTimer);
+    if (repeatSts == 0)
+    {
+      if (g_tc05NormalLastTimestamp != 0)
+      {
+        interval = timestamp - g_tc05NormalLastTimestamp;
+        write("[BLE_NM_TEST][TC05][NORMAL PRECONDITION] interval=%d.%02d ms",
+              interval / TICKS_PER_MS, interval % TICKS_PER_MS);
+        if (interval >= NORMAL_MIN_TICKS && interval <= NORMAL_MAX_TICKS)
+        {
+          g_tc05NormalGoodIntervals = g_tc05NormalGoodIntervals + 1;
+        }
+        else
+        {
+          g_tc05NormalGoodIntervals = 0;
+        }
+      }
+      g_tc05NormalLastTimestamp = timestamp;
+
+      if (g_tc05NormalGoodIntervals >= 2)
+      {
+        write("[BLE_NM_TEST][TC05][CHECK][PASS] Normal activity precondition");
+        write("Expected: RepeatSts=0 and at least two 450~550 ms intervals");
+        write("Actual: RepeatSts=%d validIntervals=%d",
+              repeatSts, g_tc05NormalGoodIntervals);
+        g_previousRepeatSts = 0;
+        triggerTc05Rmr();
+        return;
+      }
+    }
+    else
+    {
+      g_tc05NormalGoodIntervals = 0;
+      g_tc05NormalLastTimestamp = 0;
+    }
+    g_previousRepeatSts = repeatSts;
+    return;
+  }
+
+  if (g_activeTc == TC05_RMR_REPEAT && g_tcState == ST_WAIT_RMR_421)
+  {
+    g_previousRepeatSts = repeatSts;
+    return;
+  }
+
+  if (g_activeTc == TC05_RMR_REPEAT && g_tcState == ST_IMMEDIATE_ARMED)
+  {
+    if (previousRepeat == 0 && repeatSts == 1)
+    {
+      cancelTimer(g_responseTimer);
+      responseDelta = timestamp - g_trigger421Timestamp;
+      write("[BLE_NM_TEST][TC05][CHECK][PASS] New RepeatSts 0->1 transition");
+      write("Expected: First post-RMR transition 0->1");
+      write("Actual: transition observed after %d.%02d ms",
+            responseDelta / TICKS_PER_MS, responseDelta % TICKS_PER_MS);
+      g_previousRepeatSts = repeatSts;
+      startHardImmediate(timestamp);
+      return;
+    }
+
+    write("[BLE_NM_TEST][TC05][ARMED] Waiting for new RepeatSts 0->1; previous=%d current=%d",
+          previousRepeat, repeatSts);
+    g_previousRepeatSts = repeatSts;
+    return;
+  }
+
+  if ((g_activeTc == TC03_LOCAL_WAKE || g_activeTc == TC05_RMR_REPEAT) &&
+      (g_tcState == ST_COLLECT_IMMEDIATE || g_tcState == ST_IMMEDIATE_GUARD))
+  {
+    g_previousRepeatSts = repeatSts;
+    processHardImmediate(timestamp, repeatSts);
+    return;
+  }
+
+  g_previousRepeatSts = repeatSts;
+}
+
+/*========================================================================
+  Workflow timers
+  ========================================================================*/
+on timer g_stepTimer
+{
+  if (g_tcState == ST_WAIT_RESET_ACK)
+  {
+    if (@sysvar::nm::nmTestMode == 1 &&
+        @sysvar::nm::peerResetCmd == 0 &&
+        @sysvar::nm::peerNmEnable == 0 &&
+        @sysvar::nm::peerRmr == 0 &&
+        @sysvar::nm::peerAwb == 0 &&
+        @sysvar::nm::peerNmCycleMs == PEER_NORMAL_CYCLE_MS &&
+        @sysvar::nm::peerSendOnceCmd == 0)
+    {
+      write("[BLE_NM_TEST][TC%02d][INIT][PASS] Peer reset acknowledged", g_activeTc);
+      write("Expected: Test Mode=1 peerEnable=0 RMR=0 AWB=0 cycle=500 sendOnce=0");
+      write("Actual: Test Mode=%d peerEnable=%d RMR=%d AWB=%d cycle=%d sendOnce=%d",
+            @sysvar::nm::nmTestMode,
+            @sysvar::nm::peerNmEnable,
+            @sysvar::nm::peerRmr,
+            @sysvar::nm::peerAwb,
+            @sysvar::nm::peerNmCycleMs,
+            @sysvar::nm::peerSendOnceCmd);
+      beginTcBody();
+    }
+    else
+    {
+      g_resetPollCount = g_resetPollCount + 1;
+      if (g_resetPollCount >= RESET_POLL_LIMIT)
+      {
+        failTest(FAIL_RESET_TIMEOUT, g_resetPollCount, 0, RESET_POLL_LIMIT, 0);
+      }
+      else
+      {
+        setTimer(g_stepTimer, RESET_POLL_MS);
+      }
+    }
+    return;
+  }
+
+  if (g_tcState == ST_WAIT_CLEANUP_ACK)
+  {
+    if (@sysvar::nm::peerResetCmd == 0 &&
+        @sysvar::nm::peerNmEnable == 0 &&
+        @sysvar::nm::peerRmr == 0 &&
+        @sysvar::nm::peerAwb == 0 &&
+        @sysvar::nm::peerNmCycleMs == PEER_NORMAL_CYCLE_MS &&
+        @sysvar::nm::peerSendOnceCmd == 0)
+    {
+      write("[BLE_NM_TEST][TC%02d][CLEANUP] COMPLETE", g_activeTc);
+      writeFinalVerdict();
+    }
+    else
+    {
+      g_cleanupPollCount = g_cleanupPollCount + 1;
+      if (g_cleanupPollCount >= RESET_POLL_LIMIT)
+      {
+        write("[BLE_NM_TEST][TC%02d][CLEANUP ERROR]", g_activeTc);
+        write("Reason: Peer cleanup acknowledgement timed out");
+        write("Expected: reset=0 enable=0 RMR=0 AWB=0 cycle=500 sendOnce=0");
+        write("Actual: reset=%d enable=%d RMR=%d AWB=%d cycle=%d sendOnce=%d",
+              @sysvar::nm::peerResetCmd,
+              @sysvar::nm::peerNmEnable,
+              @sysvar::nm::peerRmr,
+              @sysvar::nm::peerAwb,
+              @sysvar::nm::peerNmCycleMs,
+              @sysvar::nm::peerSendOnceCmd);
+        g_pendingVerdict = VERDICT_FAIL;
+        writeFinalVerdict();
+      }
+      else
+      {
+        setTimer(g_stepTimer, RESET_POLL_MS);
+      }
+    }
+    return;
+  }
+
+  if (g_activeTc == TC05_RMR_REPEAT && g_tc05ControlPhase == 1)
+  {
+    if (@sysvar::nm::peerSendOnceCmd == 0)
+    {
+      @sysvar::nm::peerRmr = 0;
+      g_tc05ControlPhase = 2;
+      write("[BLE_NM_TEST][TC05][STEP] RMR command cleared; start control separation delay");
+      write("Expected: peerRmr=0, then %d ms test-control delay", TC05_RMR_SEPARATION_MS);
+      write("Actual: peerRmr=%d", @sysvar::nm::peerRmr);
+      setTimer(g_stepTimer, TC05_RMR_SEPARATION_MS);
+    }
+    else
+    {
+      setTimer(g_stepTimer, 5);
+    }
+    return;
+  }
+
+  if (g_activeTc == TC05_RMR_REPEAT && g_tc05ControlPhase == 2)
+  {
+    @sysvar::nm::peerNmEnable = 1;
+    g_tc05ControlPhase = 3;
+    write("[BLE_NM_TEST][TC05][STEP] Normal peer periodic NM restored");
+    write("Expected: restore after 5~10 ms control-only separation");
+    write("Actual: separation=%d ms peerEnable=%d",
+          TC05_RMR_SEPARATION_MS, @sysvar::nm::peerNmEnable);
+  }
+}
+
+on timer g_quietTimer
+{
+  if (g_tcState == ST_WAIT_QUIET_BASE)
+  {
+    g_tcState = ST_QUIET_GUARD;
+    write("[BLE_NM_TEST][TC%02d][QUIET] Base wait completed", g_activeTc);
+    write("Expected: Additional guard without any 0x424");
+    write("Actual: Starting %d ms guard", QUIET_GUARD_MS);
+    setTimer(g_quietTimer, QUIET_GUARD_MS);
+  }
+  else if (g_tcState == ST_QUIET_GUARD)
+  {
+    write("[BLE_NM_TEST][TC%02d][QUIET][PASS] External NM quiet condition satisfied",
+          g_activeTc);
+    write("Expected: %d ms base + %d ms guard without BLE 0x424",
+          QUIET_BASE_MS, QUIET_GUARD_MS);
+    write("Actual: quiet guard completed; restartCount=%d", g_quietRestartCount);
+    write("[BLE_NM_TEST][INFO] External quiet does not prove internal Bus Sleep State");
+
+    clearRx424Stats();
+    clearImmediateStats();
+
+    if (g_activeTc == TC02_PASSIVE_WAKE)
+    {
+      g_tcState = ST_WAIT_PEER_421;
+      write("[BLE_NM_TEST][TC02][STEP] Request one peer NM through System Variable");
+      write("Expected: Read-only observer sees actual 0x421 before BLE response");
+      write("Actual: peerSendOnceCmd=1 requested");
+      @sysvar::nm::peerSendOnceCmd = 1;
+      setTimer(g_responseTimer, 1200);
+    }
+    else if (g_activeTc == TC03_LOCAL_WAKE)
+    {
+      g_immediateArmed = 1;
+      g_immediateStarted = 0;
+      g_tcState = ST_WAIT_MANUAL_WAKE;
+      g_manualPromptTimestamp = timeNow();
+      write("==================================================");
+      write("请现在使用手机连接 BLE，");
+      write("触发 BLE 节点本地主动唤醒。");
+      write("开始操作时可按 'm' 记录外部刺激参考点。");
+      write("等待检测 BLE 0x424...");
+      write("==================================================");
+      setTimer(g_manualWakeTimer, MANUAL_WAKE_TIMEOUT_MS);
+    }
+  }
+}
+
+on timer g_responseTimer
+{
+  if (g_activeTc == TC01_BASE_FIELDS && g_tcState == ST_WAIT_FIRST_424)
+  {
+    failTest(FAIL_NO_SAMPLE, 0, 1, 1, 0);
+  }
+  else if (g_activeTc == TC02_PASSIVE_WAKE && g_tcState == ST_WAIT_PEER_421)
+  {
+    failTest(FAIL_NO_PEER_421, 0, 1, 1, 0);
+  }
+  else if (g_activeTc == TC02_PASSIVE_WAKE && g_tcState == ST_WAIT_FIRST_424)
+  {
+    failTest(FAIL_NO_BLE_RESPONSE, 0, 1, 1, 0);
+  }
+  else if (g_activeTc == TC04_PEER_HOLD && g_tcState == ST_WAIT_FIRST_424)
+  {
+    failTest(FAIL_NO_BLE_RESPONSE, 0, 1, 1, 0);
+  }
+  else if (g_activeTc == TC05_RMR_REPEAT && g_tcState == ST_WAIT_NORMAL)
+  {
+    failTest(FAIL_NO_BLE_RESPONSE, 0, 1, 1, 0);
+  }
+  else if (g_activeTc == TC05_RMR_REPEAT && g_tcState == ST_WAIT_RMR_421)
+  {
+    failTest(FAIL_NO_RMR_421, 0, 1, 1, 0);
+  }
+  else if (g_activeTc == TC05_RMR_REPEAT && g_tcState == ST_IMMEDIATE_ARMED)
+  {
+    failTest(FAIL_REPEAT_TRANSITION, 0, 1, 1, 0);
+  }
+}
+
+on timer g_manualWakeTimer
+{
+  if (g_activeTc == TC03_LOCAL_WAKE && g_tcState == ST_WAIT_MANUAL_WAKE)
+  {
+    failTest(FAIL_MANUAL_TIMEOUT, 0, 1, 1, 0);
+  }
+}
+
+on timer g_immediateGapTimer
+{
+  if ((g_activeTc == TC03_LOCAL_WAKE || g_activeTc == TC05_RMR_REPEAT) &&
+      g_tcState == ST_COLLECT_IMMEDIATE)
+  {
+    failTest(FAIL_IMMEDIATE_MISSING, g_immediateCount,
+             IMMEDIATE_FRAME_COUNT, IMMEDIATE_FRAME_COUNT,
+             g_immediateCount + 1);
+  }
+  else if ((g_activeTc == TC03_LOCAL_WAKE || g_activeTc == TC05_RMR_REPEAT) &&
+           g_tcState == ST_IMMEDIATE_GUARD)
+  {
+    write("[BLE_NM_TEST][TC%02d][CHECK][PASS] Independent 11th-frame guard", g_activeTc);
+    write("Expected: Exactly 10 Immediate frames and 9 intervals");
+    write("Actual: frames=%d intervals=%d; no extra frame within 22 ms",
+          g_immediateCount, g_immediateIntervalCount);
+    startCleanup(VERDICT_PASS);
+  }
+}
+
+on timer g_observationTimer
+{
+  long nowTicks;
+  long finalQuietTicks;
+  long holdTicks;
+
+  nowTicks = timeNow();
+
+  if (g_activeTc == TC02_PASSIVE_WAKE && g_tcState == ST_OBSERVE_TC02)
+  {
+    write("[BLE_NM_TEST][TC02][OBSERVATION COMPLETE]");
+    write("Expected: Follow-up BLE NM exists; Immediate data is observation-only");
+    write("Actual: followUp=%d immediateLikeFrames=%d immediateIntervals=%d",
+          g_tc02FollowupCount, g_immediateCount, g_immediateIntervalCount);
+    if (g_tc02FollowupCount <= 0)
+    {
+      failTest(FAIL_NO_FOLLOWUP, g_tc02FollowupCount, 1, 1000000, 0);
+    }
+    else
+    {
+      startCleanup(VERDICT_PASS);
+    }
+  }
+  else if (g_activeTc == TC04_PEER_HOLD && g_tcState == ST_TC04_HOLD)
+  {
+    holdTicks = nowTicks - g_tc04HoldStartTimestamp;
+    write("[BLE_NM_TEST][TC04][HOLD OBSERVATION COMPLETE]");
+    write("Expected: BLE 0x424 remains present for %d ms", TC04_HOLD_MS);
+    write("Actual: duration=%d.%02d ms rx=%d normalGoodIntervals=%d",
+          holdTicks / TICKS_PER_MS, holdTicks % TICKS_PER_MS,
+          g_tc04HoldRxCount, g_tc04NormalGoodIntervals);
+
+    if (g_tc04HoldRxCount < 2)
+    {
+      failTest(FAIL_TC04_HOLD, g_tc04HoldRxCount, 2, 1000000, 0);
+      return;
+    }
+
+    g_tc04ReleaseRxCount = 0;
+    g_tc04LastRelease424Timestamp = 0;
+    g_tc04ReleaseStartTimestamp = nowTicks;
+    @sysvar::nm::peerNmEnable = 0;
+    g_tcState = ST_TC04_RELEASE;
+    write("[BLE_NM_TEST][TC04][STEP] Peer NM stopped; release observation started");
+    write("Expected: Observe external BLE NM release behavior for %d ms", TC04_RELEASE_MS);
+    write("Actual: peerNmEnable=%d", @sysvar::nm::peerNmEnable);
+    setTimer(g_observationTimer, TC04_RELEASE_MS);
+  }
+  else if (g_activeTc == TC04_PEER_HOLD && g_tcState == ST_TC04_RELEASE)
+  {
+    if (g_tc04LastRelease424Timestamp == 0)
+      finalQuietTicks = nowTicks - g_tc04ReleaseStartTimestamp;
+    else
+      finalQuietTicks = nowTicks - g_tc04LastRelease424Timestamp;
+
+    write("[BLE_NM_TEST][TC04][RELEASE OBSERVATION COMPLETE]");
+    write("Expected: External observation only; at least %d ms final 0x424 quiet",
+          TC04_FINAL_QUIET_MS);
+    write("Actual: releaseRx=%d finalQuiet=%d.%02d ms observation=%d ms",
+          g_tc04ReleaseRxCount,
+          finalQuietTicks / TICKS_PER_MS, finalQuietTicks % TICKS_PER_MS,
+          TC04_RELEASE_MS);
+    write("[BLE_NM_TEST][INFO] No claim of exact internal RSS/PBSM/BSM state");
+
+    if (finalQuietTicks < (TC04_FINAL_QUIET_MS * TICKS_PER_MS))
+    {
+      failTest(FAIL_TC04_RELEASE, finalQuietTicks,
+               TC04_FINAL_QUIET_MS * TICKS_PER_MS,
+               TC04_RELEASE_MS * TICKS_PER_MS, 0);
+    }
+    else
+    {
+      startCleanup(VERDICT_PASS);
+    }
+  }
+}
+
+on timer g_testTimeoutTimer
+{
+  if (g_activeTc != TC_NONE && g_tcState != ST_WAIT_CLEANUP_ACK)
+  {
+    failTest(FAIL_TEST_TIMEOUT, g_tcState, 0, 0, 0);
+  }
+}

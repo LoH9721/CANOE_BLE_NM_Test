@@ -1,0 +1,786 @@
+﻿/*@!Encoding:65001*/
+/*========================================================================
+  VIU_Sim.can  -  VIU 节点仿真 (CANoe 12.0, CANoeILNLVector)
+  ------------------------------------------------------------------------
+  架构:
+    [IL 自动发, 面板直接绑 DBC 信号设置]
+      - 0x217 VIU_B_VIUCrlInfo2  (续航里程, 100ms)   面板设 fuelRange/elcRange
+      - 0x282 VIU_BCMStsInf1     (车身状态, 100ms)   面板设 powerState/door/lock
+        -> applILTxPending 回调: 发送前算 RollingCounter + CRC-8 填入
+
+    [CAPL raw 发, IL 关闭]
+      - 0x61A VIU_B_VINInfo      (VIN 分帧, 1000ms, 序号 0/1/2 自动轮转)
+      - 0x421 VIU NM             (DBC BCM_ASRNM, AUTOSAR NM 状态机)
+
+    [接收, 面板直接绑 DBC 信号显示]
+      - 0x2BE BLE_KEY_INFO       (BG24 发, CAPL 在 on message 校验 CRC)
+      - 0x424 BLE_ASRNM          (BG24 发, AUTOSAR NM 位解析: 唤醒/保持唤醒/协同睡眠响应)
+
+  AUTOSAR NM 状态机 (0x421):
+    Bus-Sleep -> (主动/被动唤醒) -> Repeat Message State
+      (Immediate 10帧@20ms, RMS总时长1500ms, Immediate结束后500ms周期发送)
+      -> 网络有需求: Normal Operation State (500ms周期)
+      -> 网络无需求: Ready Sleep -> 3000ms -> Prepare Bus-Sleep -> 2000ms -> Bus-Sleep
+    RMR与RepeatSts独立，Byte1 Bit3固定为Reserved=0。
+
+  NM工作模式:
+    nmTestMode=0: 普通联调模式，保留启动主动唤醒及0x424联动。
+    nmTestMode=1: BLE NM测试模式，启动静默，0x424只记录；0x421仅由peer*系统变量控制。
+
+  绑定节点: VIU_B
+  系统变量: viu_tx::vinCode, nm::*, bg24_rx::crcOk, bg24_rx::crcError
+  前提: test_car.dbc 已加载到 BCAN, IL 已启动 0x217/0x282
+  ========================================================================*/
+
+variables
+{
+  /* ---- NM 状态机常量 (AUTOSAR NM) ---- */
+  const int NM_ST_BUS_SLEEP     = 0;   /* Bus-Sleep */
+  const int NM_ST_REPEAT        = 1;   /* Repeat Message State */
+  const int NM_ST_NORMAL        = 2;   /* Normal Operation State */
+  const int NM_ST_READY_SLEEP   = 3;   /* Ready Sleep State */
+  const int NM_ST_PREPARE_SLEEP = 4;   /* Prepare Bus-Sleep */
+
+  const int NM_IMMEDIATE_CYCLE_MS = 20;    /* Immediate NM周期 */
+  const int NM_IMMEDIATE_FRAMES   = 10;    /* Immediate NM精确帧数 */
+  const int NM_REPEAT_TIME_MS      = 1500;  /* Repeat Message State总时长 */
+  const int NM_NORMAL_CYCLE_MS     = 500;   /* Normal/RMS非Immediate阶段NM周期 */
+  const int NM_TIMEOUT_MS          = 3000;  /* Ready Sleep NM Timeout */
+  const int NM_WAIT_BUS_SLEEP_MS   = 2000;  /* Prepare Bus-Sleep等待时间 */
+  const int NM_DEFAULT_PEER_CYCLE_MS = 500;
+
+  /* ---- CAPL raw 发送的报文 (IL 关闭/不在 DBC 的) ---- */
+  message 0x61A g_vinMsg;       /* VIU_B_VINInfo (IL 关闭, CAPL 发) */
+  message 0x421 g_viuNmMsg;     /* VIU NM 0x421 = DBC BCM_ASRNM (CANoe 模拟 VIU 发送) */
+  message 0x424 g_bg24NmMsg;    /* BG24 NM 0x424 = DBC BLE_ASRNM ('b' 键模拟用) */
+
+  /* ---- 定时器 ---- */
+  msTimer g_vinTimer;           /* 0x61A 周期 1000ms */
+  msTimer g_nmImmediateTimer;   /* 0x421 Immediate NM: 10帧@20ms */
+  msTimer g_nmRepeatTimer;      /* Repeat Message State总时长1500ms */
+  msTimer g_nmNormalTimer;      /* RMS非Immediate阶段/Normal周期500ms */
+  msTimer g_nmSleepTimer;       /* Ready 3000ms / Prepare 2000ms */
+  msTimer g_peerNmTimer;        /* Test Mode受控周期0x421 */
+  msTimer g_bg24NmTimer;        /* 模拟 BG24 0x424 快速发送 50ms */
+
+  /* ---- 状态 ---- */
+  int  g_appActive;             /* 0=应用报文停止 1=发送中 (受 NM 控制) */
+  int  g_nmState;               /* NM 状态机: 0=Bus-Sleep 1=Repeat 2=Normal 3=ReadySleep 4=PrepareBusSleep */
+  int  g_nmImmediateRemaining;  /* Immediate NM剩余帧数 */
+  int  g_networkRequested;      /* 0=网络释放 1=网络有需求 */
+  int  g_nmRmr;                 /* 发送RMR，独立于RepeatSts */
+  int  g_nmActiveWake;          /* 本次唤醒是否主动 (AWB 用) */
+  byte g_nmWr;                  /* 当前唤醒原因 (WR) */
+  int  g_bg24NmFastCount;       /* 模拟 BG24 0x424 快速发送剩余帧数 */
+  byte g_vinSeq;                /* VIN 帧序号 0/1/2 */
+  int  g_282Counter;            /* 0x282 Rolling Counter (0..15), applILTxPending 用 */
+  int  g_crcErrorCount;         /* 0x2BE CRC 校验失败累计 */
+  int  g_viuNmSentCount;        /* 0x421 已发送帧数 */
+
+  /* ---- VIN 字符串缓冲 ---- */
+  char g_vinStr[32];
+  byte vin_en_state = 1;
+  /* ---- CRC-8 SAE J1850 查表 (poly=0x1D, init=0xFF, 无反射, final XOR=0xFF) ---- */
+  /*     标准 SAE J1850: 校验值 '123456789' = 0x4B, 计算范围不含 CRC 字节       */
+  byte g_crc8Table[256];
+}
+
+/*========================================================================
+  CRC-8 SAE J1850 实现 (标准):
+  init=0xFF, poly=0x1D, 无反射, 高位先处理, final XOR=0xFF
+  自检: '123456789' (0x31..0x39) -> 0x4B
+  ========================================================================*/
+void InitCRC8Table()
+{
+  int i, j;
+  byte crc;
+  for (i = 0; i < 256; i++)
+  {
+    crc = (byte)i;
+    for (j = 0; j < 8; j++)
+    {
+      if (crc & 0x80)
+        crc = (byte)((crc << 1) ^ 0x1D);
+      else
+        crc = (byte)(crc << 1);
+    }
+    g_crc8Table[i] = crc;
+  }
+}
+
+byte CalcCRC8(byte data[], long len)
+{
+  byte crc;
+  long i;
+  crc = 0xFF;
+  for (i = 0; i < len; i++)
+  {
+    crc = (byte)(g_crc8Table[crc ^ data[i]]);
+  }
+  return (byte)(crc ^ 0xFF);  /* final XOR 0xFF (标准 SAE J1850) */
+}
+
+/*========================================================================
+  IL 发送前回调: 0x282 发送前算 RollingCounter(byte6高4位) + CRC(byte7)
+  CANoeILNLVector 在 IL 发送每帧前调用此函数。
+  返回 1 = 使用修改后的 data 发送。
+  ========================================================================*/
+dword applILTxPending(dword msgId, byte data[], long dataLen)
+{
+  byte d[7];
+  long i;
+
+  /* 应用报文停止(NM休眠)时, 0x217/0x282 都不发 -> return 0 取消发送 */
+  if (g_appActive == 0)
+  {
+    return 0;
+  }
+
+  /* 只处理 0x282 VIU_BCMStsInf1 (其它报文如 0x217 直接返回 1 不改) */
+  if (msgId != 0x282)
+  {
+    return 1;
+  }
+
+  /* Rolling Counter: byte6 高 4 位, 递增 0..15 */
+  g_282Counter = (g_282Counter + 1) & 0x0F;
+  data[6] = (byte)((data[6] & 0x0F) | (g_282Counter << 4));
+
+  /* CRC-8: 范围 byte0..byte6 (7字节, 不含CRC字节), 结果填 byte7 */
+  for (i = 0; i < 7; i++) d[i] = data[i];
+  data[7] = CalcCRC8(d, 7);
+
+  return 1;  /* 用修改后的数据发送 */
+}
+
+/*========================================================================
+  应用报文 / NM 启动停止
+  ========================================================================*/
+void startApp()
+{
+  if (g_appActive == 0)
+  {
+    g_appActive = 1;
+    /* 0x282/0x217 由 IL 发, applILTxPending 回调里 g_appActive=1 时放行 */
+    /* VIN 由 CAPL 发 */
+    setTimer(g_vinTimer, 10);
+    write("[VIU] 应用报文启动 (IL:0x217/0x282 + CAPL:0x61A VIN)");
+  }
+}
+
+void stopApp()
+{
+  g_appActive = 0;
+  /* NM 休眠: applILTxPending 回调里 g_appActive=0 时 return 0 取消 IL 发送 0x217/0x282 */
+  /* VIN 定时器也会因 g_appActive=0 而停发 */
+  write("[VIU] 应用报文停止 (0x217/0x282/0x61A 全停)");
+}
+
+/*========================================================================
+  AUTOSAR NM状态机 (0x421 VIU NM = DBC BCM_ASRNM)
+  Byte1 Bit0=RMR, Bit3=Reserved(始终0), Bit4=AWB, Byte2 Bit0=RepeatSts。
+  ========================================================================*/
+int isNmTestMode()
+{
+  return (@sysvar::nm::nmTestMode != 0) ? 1 : 0;
+}
+
+long getPeerNmCycleMs()
+{
+  long cycleMs;
+  cycleMs = @sysvar::nm::peerNmCycleMs;
+  if (cycleMs <= 0)
+  {
+    cycleMs = NM_DEFAULT_PEER_CYCLE_MS;
+  }
+  return cycleMs;
+}
+
+void cancelNmStateTimers()
+{
+  cancelTimer(g_nmImmediateTimer);
+  cancelTimer(g_nmRepeatTimer);
+  cancelTimer(g_nmNormalTimer);
+  cancelTimer(g_nmSleepTimer);
+}
+
+void nmFillMsg()
+{
+  g_viuNmMsg.BCM_SrcNdID = 0x21;
+  g_viuNmMsg.BCM_CBVCS = 0;  /* Byte1 Bit3在本项目中为Reserved */
+
+  if (isNmTestMode())
+  {
+    g_viuNmMsg.BCM_CBVRMR = (@sysvar::nm::peerRmr != 0) ? 1 : 0;
+    g_viuNmMsg.BCM_CBVAWB = (@sysvar::nm::peerAwb != 0) ? 1 : 0;
+    g_viuNmMsg.BCM_RMS = 0;  /* Test Mode不运行VIU内部NM状态机 */
+    g_viuNmMsg.BCM_WR = 0;
+  }
+  else
+  {
+    g_viuNmMsg.BCM_CBVRMR = (g_nmRmr != 0) ? 1 : 0;
+    g_viuNmMsg.BCM_CBVAWB = (g_nmActiveWake == 1 && g_nmState == NM_ST_REPEAT) ? 1 : 0;
+    g_viuNmMsg.BCM_RMS = (g_nmState == NM_ST_REPEAT) ? 1 : 0;
+    g_viuNmMsg.BCM_WR = g_nmWr;
+  }
+  g_viuNmMsg.dlc = 8;
+}
+
+void nmSendFrame()
+{
+  nmFillMsg();
+  output(g_viuNmMsg);
+  g_viuNmSentCount = g_viuNmSentCount + 1;
+  @sysvar::nm::viuNmSentCount = g_viuNmSentCount;
+}
+
+void resetNmRuntimeState()
+{
+  cancelNmStateTimers();
+  cancelTimer(g_peerNmTimer);
+  g_nmState = NM_ST_BUS_SLEEP;
+  g_nmImmediateRemaining = 0;
+  g_networkRequested = 0;
+  g_nmRmr = 0;
+  g_nmActiveWake = 0;
+  g_nmWr = 0;
+  @sysvar::nm::viuNmActive = 0;
+}
+
+void resetTestModeState()
+{
+  resetNmRuntimeState();
+  cancelTimer(g_bg24NmTimer);
+  g_bg24NmFastCount = 0;
+  stopApp();
+  g_viuNmSentCount = 0;
+  @sysvar::nm::viuNmSentCount = 0;
+  @sysvar::nm::bg24Awake = 0;
+  @sysvar::nm::peerNmEnable = 0;
+  @sysvar::nm::peerNmCycleMs = NM_DEFAULT_PEER_CYCLE_MS;
+  @sysvar::nm::peerRmr = 0;
+  @sysvar::nm::peerAwb = 0;
+  write("[VIU] NM Test Mode已复位: 状态Bus-Sleep, 0x421停止发送");
+}
+
+void enterRepeatMessage(byte activeWake, byte wr, byte rmr)
+{
+  if (isNmTestMode())
+  {
+    return;
+  }
+
+  cancelNmStateTimers();
+  g_nmState = NM_ST_REPEAT;
+  g_nmActiveWake = activeWake;
+  g_nmWr = wr;
+  g_nmRmr = rmr;
+  g_nmImmediateRemaining = NM_IMMEDIATE_FRAMES;
+  startApp();
+  @sysvar::nm::viuNmActive = 1;
+  setTimer(g_nmImmediateTimer, 10);
+  setTimer(g_nmRepeatTimer, NM_REPEAT_TIME_MS);
+  write("[VIU] NM -> Repeat Message State (Immediate %d帧@%dms, RMS=%dms, AWB=%d RMR=%d)",
+        NM_IMMEDIATE_FRAMES, NM_IMMEDIATE_CYCLE_MS, NM_REPEAT_TIME_MS, activeWake, rmr);
+}
+
+void enterNormalOperation()
+{
+  g_nmState = NM_ST_NORMAL;
+  g_nmRmr = 0;
+  g_nmActiveWake = 0;
+  g_nmWr = 0;
+  @sysvar::nm::viuNmActive = 1;
+  write("[VIU] NM -> Normal Operation State (周期%dms)", NM_NORMAL_CYCLE_MS);
+}
+
+void enterReadySleep()
+{
+  cancelNmStateTimers();
+  g_nmState = NM_ST_READY_SLEEP;
+  g_nmImmediateRemaining = 0;
+  g_nmRmr = 0;
+  g_nmActiveWake = 0;
+  g_nmWr = 0;
+  @sysvar::nm::viuNmActive = 0;
+  setTimer(g_nmSleepTimer, NM_TIMEOUT_MS);
+  write("[VIU] NM -> Ready Sleep State (停止发送NM, %dms后进入Prepare Bus-Sleep)", NM_TIMEOUT_MS);
+}
+
+void enterPrepareSleep()
+{
+  cancelNmStateTimers();
+  g_nmState = NM_ST_PREPARE_SLEEP;
+  stopApp();
+  setTimer(g_nmSleepTimer, NM_WAIT_BUS_SLEEP_MS);
+  write("[VIU] NM -> Prepare Bus-Sleep (停应用报文, %dms后Bus-Sleep)", NM_WAIT_BUS_SLEEP_MS);
+}
+
+void enterBusSleep()
+{
+  cancelNmStateTimers();
+  g_nmState = NM_ST_BUS_SLEEP;
+  g_networkRequested = 0;
+  g_nmRmr = 0;
+  g_nmActiveWake = 0;
+  g_nmWr = 0;
+  @sysvar::nm::viuNmActive = 0;
+  @sysvar::nm::bg24Awake = 0;
+  write("[VIU] NM -> Bus-Sleep (全部停发)");
+}
+
+void activeWakeup()
+{
+  if (isNmTestMode())
+  {
+    write("[VIU] NM Test Mode: 忽略普通联调activeWakeup");
+    return;
+  }
+  g_networkRequested = 1;
+  enterRepeatMessage(1, 0x01, 0);
+}
+
+void requestSleep()
+{
+  if (isNmTestMode())
+  {
+    write("[VIU] NM Test Mode: 忽略普通联调休眠请求");
+    return;
+  }
+
+  g_networkRequested = 0;
+  if (g_nmState == NM_ST_REPEAT)
+  {
+    write("[VIU] NM网络已释放: 保持RMS至%dms到期后进入Ready Sleep", NM_REPEAT_TIME_MS);
+  }
+  else if (g_nmState == NM_ST_NORMAL)
+  {
+    enterReadySleep();
+  }
+  else if (g_nmState == NM_ST_READY_SLEEP)
+  {
+    write("[VIU] NM: 已在Ready Sleep");
+  }
+  else
+  {
+    write("[VIU] NM: 已在Prepare/Bus-Sleep");
+  }
+}
+
+void handleBg24Nm(byte bg24Awb, byte bg24Rmr, byte bg24Rms)
+{
+  @sysvar::nm::bg24Awake = 1;
+
+  if (isNmTestMode())
+  {
+    write("[VIU] NM Test Mode: 仅记录BLE 0x424 (AWB=%d RMR=%d RepeatSts=%d), 不回复0x421",
+          bg24Awb, bg24Rmr, bg24Rms);
+    return;
+  }
+
+  if (g_nmState == NM_ST_BUS_SLEEP || g_nmState == NM_ST_PREPARE_SLEEP)
+  {
+    g_networkRequested = 0;
+    write("[VIU] 收到BLE 0x424 -> 被动唤醒");
+    enterRepeatMessage(0, 0x02, 0);
+    return;
+  }
+
+  if (g_nmState == NM_ST_READY_SLEEP)
+  {
+    if (bg24Rmr != 0)
+    {
+      write("[VIU] Ready Sleep收到BLE RMR=1 -> Repeat Message State");
+      enterRepeatMessage(0, 0x02, 0);
+    }
+    else
+    {
+      setTimer(g_nmSleepTimer, NM_TIMEOUT_MS);
+      write("[VIU] Ready Sleep收到BLE NM -> 重启%dms NM Timeout", NM_TIMEOUT_MS);
+    }
+    return;
+  }
+
+  if (g_nmState == NM_ST_NORMAL && bg24Rmr != 0)
+  {
+    write("[VIU] Normal Operation收到BLE RMR=1 -> Repeat Message State");
+    enterRepeatMessage(0, 0x02, 0);
+  }
+}
+
+/*========================================================================
+  on preStart / on start
+  ========================================================================*/
+on preStart
+{
+  InitCRC8Table();
+  @sysvar::bg24_rx::crcError = 0;
+  @sysvar::bg24_rx::crcOk = 0;
+  @sysvar::nm::viuNmActive = 0;
+  @sysvar::nm::bg24Awake = 0;
+  @sysvar::nm::viuNmSentCount = 0;
+}
+
+on start
+{
+  sysGetVariableString("viu_tx", "vinCode", g_vinStr, elcount(g_vinStr));
+  if (strlen(g_vinStr) < 17)
+  {
+    strncpy(g_vinStr, "LSVAU2A38N2100001", elcount(g_vinStr));
+  }
+
+  g_appActive = 0;
+  g_bg24NmFastCount = 0;
+  g_vinSeq = 0;
+  g_282Counter = 0;
+  g_crcErrorCount = 0;
+  g_viuNmSentCount = 0;
+  resetNmRuntimeState();
+
+  if (isNmTestMode())
+  {
+    resetTestModeState();
+    write("[VIU] VIU_Sim启动: NM Test Mode, 默认不发送0x421");
+  }
+  else
+  {
+    /* Normal Mode保留上电主动唤醒联调行为 */
+    activeWakeup();
+    write("[VIU] VIU_Sim启动: Normal Mode, 主动唤醒");
+  }
+
+  write("[VIU] VIU_Sim 启动 (IL 发 0x217/0x282, CAPL 发 0x61A/0x421)");
+  write("[VIU] VIN=%s", g_vinStr);
+  write("[VIU] 面板: nm::viuWakeCmd=1 唤醒, nm::viuSleepCmd=1 休眠");
+}
+
+/*========================================================================
+  发送 0x61A VIU_B_VINInfo (1000ms, 3 帧分帧序号 0/1/2 自动轮转)
+  IL 关闭此报文, 由 CAPL raw 发。
+  ========================================================================*/
+on timer g_vinTimer
+{
+  if (g_appActive == 0) return;
+
+  sysGetVariableString("viu_tx", "vinCode", g_vinStr, elcount(g_vinStr));
+  if (strlen(g_vinStr) < 17)
+  {
+    strncpy(g_vinStr, "LSVAU2A38N2100001", elcount(g_vinStr));
+  }
+
+  g_vinMsg.byte(0) = g_vinSeq;
+  g_vinMsg.dlc = 8;
+
+  if (g_vinSeq == 0)
+  {
+    g_vinMsg.byte(1) = (byte)g_vinStr[0];
+    g_vinMsg.byte(2) = (byte)g_vinStr[1];
+    g_vinMsg.byte(3) = (byte)g_vinStr[2];
+    g_vinMsg.byte(4) = (byte)g_vinStr[3];
+    g_vinMsg.byte(5) = (byte)g_vinStr[4];
+    g_vinMsg.byte(6) = (byte)g_vinStr[5];
+    g_vinMsg.byte(7) = (byte)g_vinStr[6];
+  }
+  else if (g_vinSeq == 1)
+  {
+    g_vinMsg.byte(1) = (byte)g_vinStr[7];
+    g_vinMsg.byte(2) = (byte)g_vinStr[8];
+    g_vinMsg.byte(3) = (byte)g_vinStr[9];
+    g_vinMsg.byte(4) = (byte)g_vinStr[10];
+    g_vinMsg.byte(5) = (byte)g_vinStr[11];
+    g_vinMsg.byte(6) = (byte)g_vinStr[12];
+    g_vinMsg.byte(7) = (byte)g_vinStr[13];
+  }
+  else
+  {
+    g_vinMsg.byte(1) = (byte)g_vinStr[14];
+    g_vinMsg.byte(2) = (byte)g_vinStr[15];
+    g_vinMsg.byte(3) = (byte)g_vinStr[16];
+    g_vinMsg.byte(4) = 0xFF;
+    g_vinMsg.byte(5) = 0xFF;
+    g_vinMsg.byte(6) = 0xFF;
+    g_vinMsg.byte(7) = 0xFF;
+  }
+  if (vin_en_state)
+    output(g_vinMsg);
+
+  g_vinSeq = g_vinSeq + 1;
+  if (g_vinSeq > 2) g_vinSeq = 0;
+
+  setTimer(g_vinTimer, 1000);
+}
+
+/*========================================================================
+  接收 0x2BE BLE_KEY_INFO (BG24 发, 校验 CRC)
+  面板已直接绑 DBC 信号显示, 这里只做 CRC 校验 + 计数。
+  ========================================================================*/
+on message 0x2BE
+{
+  byte calc[7];
+  byte crcGot, crcExp;
+  int i;
+
+  /* CRC 校验 (标准 SAE J1850): 覆盖 byte0..byte6 (7字节, 不含CRC字节) */
+  for (i = 0; i < 7; i++) calc[i] = this.byte(i);
+  crcExp = CalcCRC8(calc, 7);
+  crcGot = this.byte(7);
+
+  if (crcGot != crcExp)
+  {
+    g_crcErrorCount = g_crcErrorCount + 1;
+    @sysvar::bg24_rx::crcError = g_crcErrorCount;
+    @sysvar::bg24_rx::crcOk = 0;
+    write("[VIU] 0x2BE CRC 错: got=0x%02X calc=0x%02X count=%d", crcGot, crcExp, g_crcErrorCount);
+    return;
+  }
+  @sysvar::bg24_rx::crcOk = 1;
+}
+
+/*========================================================================
+  接收 0x424 BLE_ASRNM (BG24 的 NM, 检测 BG24 唤醒)
+  面板已直接绑 DBC 信号显示 BG24 的 NM 状态, 这里只做唤醒检测。
+  ========================================================================*/
+on message 0x424
+{
+  handleBg24Nm(this.BLE_CBVAWB, this.BLE_CBVRMR, this.BLE_RMS);
+}
+
+/*========================================================================
+  NM 0x421 状态机定时器
+  ========================================================================*/
+on timer g_nmImmediateTimer
+{
+  if (isNmTestMode() || g_nmState != NM_ST_REPEAT || g_nmImmediateRemaining <= 0) return;
+
+  nmSendFrame();
+  g_nmImmediateRemaining = g_nmImmediateRemaining - 1;
+
+  if (g_nmImmediateRemaining > 0)
+  {
+    setTimer(g_nmImmediateTimer, NM_IMMEDIATE_CYCLE_MS);
+  }
+  else
+  {
+    setTimer(g_nmNormalTimer, NM_NORMAL_CYCLE_MS);
+    write("[VIU] Immediate NM完成: 精确%d帧, 继续保持RMS并改为%dms周期",
+          NM_IMMEDIATE_FRAMES, NM_NORMAL_CYCLE_MS);
+  }
+}
+
+on timer g_nmRepeatTimer
+{
+  if (isNmTestMode() || g_nmState != NM_ST_REPEAT) return;
+
+  g_nmRmr = 0;
+  if (g_networkRequested != 0)
+  {
+    enterNormalOperation();
+  }
+  else
+  {
+    enterReadySleep();
+  }
+}
+
+on timer g_nmNormalTimer
+{
+  if (isNmTestMode()) return;
+  if (g_nmState != NM_ST_REPEAT && g_nmState != NM_ST_NORMAL) return;
+
+  nmSendFrame();
+  setTimer(g_nmNormalTimer, NM_NORMAL_CYCLE_MS);
+}
+
+on timer g_peerNmTimer
+{
+  if (!isNmTestMode() || @sysvar::nm::peerNmEnable == 0)
+  {
+    @sysvar::nm::viuNmActive = 0;
+    return;
+  }
+  write("[DEBUG] g_peerNmTimer fired, count before=%d",g_viuNmSentCount);
+  nmSendFrame();
+  @sysvar::nm::viuNmActive = 1;
+  setTimer(g_peerNmTimer, getPeerNmCycleMs());
+}
+
+on timer g_nmSleepTimer
+{
+  if (isNmTestMode()) return;
+  if (g_nmState == NM_ST_READY_SLEEP)
+  {
+    enterPrepareSleep();
+  }
+  else if (g_nmState == NM_ST_PREPARE_SLEEP)
+  {
+    enterBusSleep();
+  }
+}
+
+/*========================================================================
+  面板按钮: NM 控制
+  ========================================================================*/
+on sysvar nm::viuWakeCmd
+{
+  if (@sysvar::nm::viuWakeCmd != 0)
+  {
+    write("[VIU] 面板: VIU 主动唤醒");
+    activeWakeup();
+    @sysvar::nm::viuWakeCmd = 0;
+  }
+}
+
+on sysvar nm::viuSleepCmd
+{
+  if (@sysvar::nm::viuSleepCmd != 0)
+  {
+    write("[VIU] 面板: VIU 请求休眠 (Ready Sleep->Prepare Bus-Sleep->Bus-Sleep)");
+    requestSleep();
+    @sysvar::nm::viuSleepCmd = 0;
+  }
+}
+
+on sysvar nm::nmTestMode
+{
+  if (isNmTestMode())
+  {
+    resetTestModeState();
+    write("[VIU] 切换到NM Test Mode: 0x424仅记录, 0x421由peer*变量控制");
+  }
+  else
+  {
+    resetNmRuntimeState();
+    stopApp();
+    @sysvar::nm::peerNmEnable = 0;
+    activeWakeup();
+    write("[VIU] 切换到Normal Mode: 恢复普通联调主动唤醒");
+  }
+}
+
+on sysvar nm::peerNmEnable
+{
+  cancelTimer(g_peerNmTimer);
+  if (!isNmTestMode())
+  {
+    if (@sysvar::nm::peerNmEnable != 0) @sysvar::nm::peerNmEnable = 0;
+    return;
+  }
+
+  if (@sysvar::nm::peerNmEnable != 0)
+  {
+    nmSendFrame();
+    @sysvar::nm::viuNmActive = 1;
+    setTimer(g_peerNmTimer, getPeerNmCycleMs());
+    write("[VIU] NM Test Mode: 周期0x421启动, cycle=%dms", getPeerNmCycleMs());
+  }
+  else
+  {
+    @sysvar::nm::viuNmActive = 0;
+    write("[VIU] NM Test Mode: 周期0x421停止");
+  }
+}
+
+on sysvar nm::peerNmCycleMs
+{
+  if (isNmTestMode() && @sysvar::nm::peerNmEnable != 0)
+  {
+    cancelTimer(g_peerNmTimer);
+    setTimer(g_peerNmTimer, getPeerNmCycleMs());
+    write("[VIU] NM Test Mode: 0x421周期更新为%dms", getPeerNmCycleMs());
+  }
+}
+
+on sysvar nm::peerSendOnceCmd
+{
+  if (@sysvar::nm::peerSendOnceCmd == 0) return;
+
+  if (isNmTestMode())
+  {
+    nmSendFrame();
+    write("[VIU] NM Test Mode: 单次发送一帧0x421 (RMR=%d AWB=%d)",
+          @sysvar::nm::peerRmr, @sysvar::nm::peerAwb);
+  }
+  else
+  {
+    write("[VIU] Normal Mode: 忽略peerSendOnceCmd");
+  }
+  @sysvar::nm::peerSendOnceCmd = 0;
+}
+
+on sysvar nm::peerResetCmd
+{
+  if (@sysvar::nm::peerResetCmd == 0) return;
+
+  if (isNmTestMode())
+  {
+    resetTestModeState();
+  }
+  else
+  {
+    write("[VIU] Normal Mode: 忽略peerResetCmd");
+  }
+  @sysvar::nm::peerResetCmd = 0;
+}
+
+On sysvar viu_tx::vin_en
+{
+  if(@sysvar::viu_tx::vin_en == 0) return;
+  
+  if (vin_en_state) vin_en_state = 0;
+  else vin_en_state = 1;
+}
+
+
+/*========================================================================
+  模拟 BG24 NM 0x424 ('b' 键, 无实物 BG24 时联调用)
+  ========================================================================*/
+on timer g_bg24NmTimer
+{
+  if (g_bg24NmFastCount <= 0) return;
+  output(g_bg24NmMsg);
+  g_bg24NmFastCount = g_bg24NmFastCount - 1;
+  if (g_bg24NmFastCount > 0) setTimer(g_bg24NmTimer, 50);
+}
+
+on key 'b'
+{
+  /* 模拟 BG24 主动唤醒: 发 5 帧 0x424 NM (AWB=1 RMR=1 RMS=1) */
+  g_bg24NmMsg.BLE_SrcNdID = 0x24;   /* BLE Source Node ID */
+  g_bg24NmMsg.BLE_CBVAWB = 1;       /* 主动唤醒 */
+  g_bg24NmMsg.BLE_CBVRMR = 1;       /* 重复报文请求 */
+  g_bg24NmMsg.BLE_CBVCS = 0;
+  g_bg24NmMsg.BLE_RMS = 1;          /* 重复报文状态 */
+  g_bg24NmMsg.BLE_WR = 0x02;        /* 唤醒原因 */
+  g_bg24NmMsg.dlc = 8;
+  g_bg24NmFastCount = 5;
+  setTimer(g_bg24NmTimer, 10);
+  handleBg24Nm(1, 1, 1);            /* Normal Mode联动; Test Mode仅记录 */
+  write("[VIU] 模拟 BG24 发送 0x424 NM (AWB=1 RMR=1 RMS=1, 5帧@50ms)");
+}
+
+/*========================================================================
+  调试快捷键
+  ========================================================================*/
+on key 'w' { write("[VIU] W: 主动唤醒"); activeWakeup(); }
+on key 's' { write("[VIU] S: 请求休眠"); requestSleep(); }
+
+on key 'c'
+{
+  /* CRC 自检: '123456789' -> 标准 SAE J1850 期望 0x4B */
+  byte t[9]; byte r;
+  char result[8];
+  t[0]=0x31;t[1]=0x32;t[2]=0x33;t[3]=0x34;t[4]=0x35;
+  t[5]=0x36;t[6]=0x37;t[7]=0x38;t[8]=0x39;
+  r = CalcCRC8(t, 9);
+  if (r == 0x4B)
+  {
+    strncpy(result, "PASS", elcount(result));
+  }
+  else
+  {
+    strncpy(result, "FAIL", elcount(result));
+  }
+  write("[VIU] CRC8 自检 '123456789' -> 0x%02X (期望 0x4B, 标准SAE J1850) %s", r, result);
+}
+
+
